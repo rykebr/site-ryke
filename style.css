@@ -187,12 +187,6 @@ body::after {
 .hero-tip b { font: 700 14px var(--display); letter-spacing: -.02em; }
 .hero-tip span { font: 500 11px var(--mono); color: var(--ink-soft); letter-spacing: .06em; text-transform: uppercase; }
 
-/* ================= FAIXA ================= */
-.ticker { border-block: 1px solid var(--rule); overflow: hidden; padding: 18px 0; background: var(--bg-2); }
-.ticker-track { display: flex; width: max-content; animation: tick 40s linear infinite; }
-.ticker-track span { font: 700 clamp(18px, 2.2vw, 28px)/1 var(--display); letter-spacing: -.02em; white-space: nowrap; padding-right: 28px; color: var(--ink-soft); }
-.ticker-track i { font-style: normal; color: var(--accent); margin: 0 18px; }
-@keyframes tick { to { transform: translateX(-50%); } }
 
 /* ================= SEÇÕES ================= */
 section { position: relative; }
@@ -210,7 +204,7 @@ section { position: relative; }
 .display em .w > span { background: linear-gradient(100deg, var(--accent), var(--accent-2) 50%, var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ================= NÚMEROS ================= */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--rule); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--rule); }
 .stat { padding: clamp(26px, 4vw, 50px) var(--pad); border-right: 1px solid var(--rule); }
 .stat:last-child { border-right: 0; }
 .stat b { display: block; font: 800 clamp(44px, 6vw, 84px)/1 var(--display); letter-spacing: -.05em; margin-bottom: 12px; background: linear-gradient(180deg, var(--ink), color-mix(in srgb, var(--ink) 45%, transparent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
