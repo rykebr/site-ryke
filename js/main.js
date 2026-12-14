@@ -128,14 +128,10 @@ $$('[data-count]').forEach(el => countObs.observe(el));
 const cards = $$('.card');
 const projects = cards.map(card => {
     const links = $$('.card-links a', card).map(a => ({ href: a.getAttribute('href'), text: a.textContent.trim(), solid: a.classList.contains('btn-solid'), download: a.hasAttribute('download'), ext: a.target === '_blank' }));
+    const d = card.dataset;
     return {
-        id: card.dataset.id,
-        cat: card.dataset.cat,
-        color: card.dataset.color,
-        shot: card.dataset.shot,
-        shot2: card.dataset.shot2 || null,
-        shotM: card.dataset.shotM || null,
-        host: $('.browser span', card)?.textContent || '',
+        id: d.id, cat: d.cat, color: d.color, planet: d.planet, short: d.short, host: d.host || '',
+        shotD: d.shotD, shotM: d.shotM || null, fullD: d.fullD || null, fullM: d.fullM || null, live: d.live || null,
         catLabel: $('.tag-cat', card)?.textContent || '',
         title: $('h3', card).textContent,
         desc: $('.card-body > p', card).textContent,
@@ -200,36 +196,103 @@ chips.forEach(chip => chip.addEventListener('click', () => {
 }));
 cards.forEach(c => { if (c.classList.contains('card-wide')) c.dataset.wide = '1'; });
 
-/* ---------- Detalhe do projeto ---------- */
+/* ---------- Detalhe do projeto: visualizador interativo ---------- */
 const modal = $('#modal');
-function openProject(id) {
-    const p = byId[id];
-    if (!p || !modal) return;
-    modal.style.setProperty('--mc', p.color);
-    $('#modal-host').textContent = p.host;
-    $('#modal-shot').src = p.shot;
-    $('#modal-shot').alt = `Tela do projeto ${p.title}`;
-    const phone = $('#modal-phone');
-    phone.hidden = !p.shotM;
-    if (p.shotM) { $('#modal-shot-m').src = p.shotM; $('#modal-shot-m').alt = `${p.title} no celular`; }
-    $('#modal-cat').textContent = p.catLabel;
-    $('#modal-title').textContent = p.title;
-    $('#modal-desc').textContent = p.desc;
-    const ul = $('#modal-list');
-    ul.replaceChildren(...p.more.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
-    $('#modal-tags').replaceChildren(...p.tags.map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
-    const links = $('#modal-links');
-    links.replaceChildren(...p.links.map(l => {
+const viewer = $('#viewer');
+const vtLive = $('#vt-live');
+const vwDesk = $('#vw-desk');
+const vwPhone = $('#vw-phone');
+let current = null;
+let liveOn = false;
+
+function linkButtons(p) {
+    return p.links.map(l => {
         const a = document.createElement('a');
         a.href = l.href; a.textContent = l.text;
         a.className = `btn ${l.solid ? 'btn-solid' : 'btn-line'}`;
         if (l.ext) { a.target = '_blank'; a.rel = 'noopener'; }
         if (l.download) a.setAttribute('download', '');
         return a;
-    }));
-    if (!p.links.length && p.note) {
-        const n = document.createElement('p'); n.className = 'note'; n.textContent = p.note; links.appendChild(n);
-    }
+    });
+}
+
+/* Coloca o site real dentro da tela, renderizado no tamanho de verdade e reduzido */
+function mountLive(screen, url, w, h) {
+    clearLive(screen);
+    const fr = document.createElement('iframe');
+    fr.src = url;
+    fr.title = `${current.title} ao vivo`;
+    fr.setAttribute('allow', 'fullscreen; autoplay');
+    fr.style.width = w + 'px';
+    fr.style.height = h + 'px';
+    const fit = () => {
+        const k = screen.clientWidth / w;
+        fr.style.transform = `scale(${k})`;
+        fr.style.height = (screen.clientHeight / k) + 'px';
+    };
+    screen.appendChild(fr);
+    screen.classList.add('is-live');
+    requestAnimationFrame(fit);
+    screen._ro = new ResizeObserver(fit);
+    screen._ro.observe(screen);
+}
+function clearLive(screen) {
+    const fr = screen.querySelector('iframe');
+    if (fr) { fr.src = 'about:blank'; fr.parentNode.removeChild(fr); }
+    screen._ro?.disconnect();
+    screen.classList.remove('is-live');
+}
+function unmountLive() { [vwDesk, vwPhone].forEach(clearLive); }
+function setView(v) {
+    viewer.dataset.view = v;
+    $$('.viewer-tabs [data-view]').forEach(b => { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    if (liveOn) applyLive();
+}
+function applyLive() {
+    unmountLive();
+    if (!liveOn || !current?.live) return;
+    if (viewer.dataset.view === 'phone') mountLive(vwPhone, current.live, 390, 844);
+    else mountLive(vwDesk, current.live, 1440, 900);
+}
+$$('.viewer-tabs [data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+vtLive?.addEventListener('click', () => {
+    if (!current?.live) return;
+    // no celular, abrir o site de verdade numa aba nova é melhor que um site dentro do site
+    if (!finePointer) { window.open(current.live, '_blank', 'noopener'); return; }
+    liveOn = !liveOn;
+    vtLive.setAttribute('aria-pressed', String(liveOn));
+    vtLive.classList.toggle('on', liveOn);
+    $('#viewer-hint').textContent = liveOn ? 'Este é o site de verdade: clique e navegue dentro da tela' : 'Role dentro da tela para ver a página inteira';
+    applyLive();
+});
+
+function openProject(id) {
+    const p = byId[id];
+    if (!p || !modal) return;
+    current = p;
+    liveOn = false;
+    vtLive.classList.remove('on');
+    vtLive.setAttribute('aria-pressed', 'false');
+    vtLive.hidden = !p.live;
+    vtLive.title = p.live ? (finePointer ? 'Carregar o site de verdade dentro da tela' : 'Abrir o site de verdade') : '';
+    $('#viewer-hint').textContent = (p.fullD || p.fullM) ? 'Role dentro da tela para ver a página inteira' : 'Tela inicial do projeto';
+    modal.style.setProperty('--mc', p.color);
+    $('#modal-host').textContent = p.host;
+    const imgD = $('#modal-shot'), imgM = $('#modal-shot-m');
+    imgD.src = p.fullD || p.shotD; imgD.alt = `Página do projeto ${p.title} no computador`;
+    $('#vw-phone-wrap').classList.toggle('vw-land', !p.shotM);
+    imgM.src = p.fullM || p.shotM || p.shotD; imgM.alt = `${p.title} no celular`;
+    vwDesk.scrollTop = 0; vwPhone.scrollTop = 0;
+    unmountLive();
+    setView(matchMedia('(max-width: 640px)').matches && p.shotM ? 'phone' : 'desk');
+    $('#modal-cat').textContent = p.catLabel;
+    $('#modal-title').textContent = p.title;
+    $('#modal-desc').textContent = p.desc;
+    $('#modal-list').replaceChildren(...p.more.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    $('#modal-tags').replaceChildren(...p.tags.map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
+    const links = $('#modal-links');
+    links.replaceChildren(...linkButtons(p));
+    if (!p.links.length && p.note) { const n = document.createElement('p'); n.className = 'note'; n.textContent = p.note; links.appendChild(n); }
     if (typeof modal.showModal === 'function') modal.showModal();
     else modal.setAttribute('open', '');
     document.body.style.overflow = 'hidden';
@@ -238,9 +301,17 @@ function closeModal() {
     if (modal.open) modal.close?.();
     modal.removeAttribute('open');
 }
-modal?.addEventListener('close', () => { document.body.style.overflow = ''; });
+modal?.addEventListener('close', () => { document.body.style.overflow = ''; unmountLive(); liveOn = false; });
 $('#modal-x')?.addEventListener('click', closeModal);
 modal?.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+/* Telas com página inteira: arrastar com o mouse também rola */
+[vwDesk, vwPhone].forEach(sc => {
+    let down = false, y0 = 0, s0 = 0;
+    sc.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || sc.classList.contains('is-live')) return; down = true; y0 = e.clientY; s0 = sc.scrollTop; sc.classList.add('grab'); });
+    addEventListener('pointermove', e => { if (down) sc.scrollTop = s0 - (e.clientY - y0) * 1.6; });
+    addEventListener('pointerup', () => { down = false; sc.classList.remove('grab'); });
+});
 
 /* ---------- Formulário → WhatsApp ---------- */
 $('#formZap')?.addEventListener('submit', e => {
@@ -293,23 +364,74 @@ if (!hasWebGL()) {
         window.addEventListener('ryke:theme', e => scene?.setTheme?.(e.detail));
     }
 
-    const heroCanvas = $('#hero-gl');
-    const tip = $('#hero-tip');
+    /* Sistema solar: cada planeta é um projeto */
+    const hero = $('#hero');
+    const panel = $('#planet-panel');
+    let solar = null;
+    const planetName = { mercurio: 'Mercúrio', venus: 'Vênus', terra: 'Terra', lua: 'Lua', marte: 'Marte', ceres: 'Ceres', jupiter: 'Júpiter', saturno: 'Saturno', urano: 'Urano', netuno: 'Netuno' };
+
+    function fillPanel(id) {
+        const p = byId[id];
+        panel.style.setProperty('--c', p.color);
+        $('#pp-planet').textContent = `Planeta ${planetName[p.planet] || ''}`;
+        $('#pp-cat').textContent = p.catLabel;
+        $('#pp-title').textContent = p.title;
+        $('#pp-desc').textContent = p.desc;
+        const dv = $('#pp-devices');
+        const media = $('.card-media', p.card).cloneNode(true);
+        media.querySelectorAll('img').forEach(i => { i.loading = 'eager'; });
+        dv.replaceChildren(media);
+        dv.onclick = () => openProject(id);
+        const more = document.createElement('button');
+        more.type = 'button'; more.className = 'btn btn-line btn-sm'; more.textContent = 'Prévia interativa';
+        more.onclick = () => openProject(id);
+        const links = linkButtons(p);
+        links.forEach(a => a.classList.add('btn-sm'));
+        $('#pp-links').replaceChildren(...links, more);
+    }
+    function onFocus(id) {
+        hero.classList.toggle('is-focus', !!id);
+        if (id) {
+            fillPanel(id);
+            panel.hidden = false;
+            requestAnimationFrame(() => panel.classList.add('on'));
+            const key = byId[id].planet;
+            if (location.hash !== '#planeta-' + key) history.pushState({ planeta: key }, '', '#planeta-' + key);
+        } else {
+            panel.classList.remove('on');
+            setTimeout(() => { if (!panel.classList.contains('on')) panel.hidden = true; }, 500);
+            if (location.hash.startsWith('#planeta-')) history.pushState({}, '', location.pathname + location.search);
+        }
+    }
+    function syncHash() {
+        if (!solar) return;
+        const m = location.hash.match(/^#planeta-([a-z]+)$/);
+        if (m) {
+            const p = projects.find(x => x.planet === m[1]);
+            if (p && solar.focusedId !== p.id) solar.focus(p.id);
+        } else if (solar.focusedId) solar.back();
+    }
+    addEventListener('popstate', syncHash);
+    $('#pp-back').addEventListener('click', () => solar?.back());
+    $('#pp-prev').addEventListener('click', () => solar?.next(-1));
+    $('#pp-next').addEventListener('click', () => solar?.next(1));
+    addEventListener('keydown', e => {
+        if (!solar?.focusedId || modal.open) return;
+        if (e.key === 'Escape') solar.back();
+        if (e.key === 'ArrowRight') solar.next(1);
+        if (e.key === 'ArrowLeft') solar.next(-1);
+    });
+
     mountWhenNear($('#hero-stage'), async () => {
-        const { initHero } = await import('./hero3d.js');
-        return initHero(heroCanvas, {
+        const { initSolar } = await import('./sistema-solar.js');
+        solar = await initSolar($('#hero-gl'), {
             ...opts,
-            projects: projects.map(({ id, title, catLabel, shot, color }) => ({ id, title, catLabel, shot, color })),
-            onPick: id => openProject(id),
-            onHover: (p, x, y) => {
-                if (!p) { tip.classList.remove('on'); return; }
-                tip.querySelector('b').textContent = p.title;
-                tip.querySelector('span').textContent = p.catLabel;
-                tip.style.left = x + 'px';
-                tip.style.top = y + 'px';
-                tip.classList.add('on');
-            },
+            labels: $('#pl-labels'),
+            projects: projects.map(({ id, title, short, color, planet }) => ({ id, title, short, color, planet })),
+            onFocus,
         });
+        setTimeout(syncHash, 400);
+        return solar;
     });
 
     mountWhenNear($('#snake-stage'), async () => {

@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261213">
+    <link rel="stylesheet" href="style.css?v=20261214">
     <script>
         (function () {
             var s = null;
@@ -27,7 +27,10 @@
         })();
     </script>
     <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
     </script>
 </head>
 <body>
@@ -75,43 +78,60 @@
 
 <main id="top">
 
-    <!-- ================= HERO: GALÁXIA DE PROJETOS (3D) ================= -->
+    <!-- ================= HERO: SISTEMA SOLAR DE PROJETOS (3D) ================= -->
     <section class="hero" id="hero">
-        <div class="hero-stage" id="hero-stage" aria-hidden="true">
-            <canvas id="hero-gl"></canvas>
+        <div class="hero-stage" id="hero-stage">
+            <canvas id="hero-gl" role="img" aria-label="Sistema solar interativo: cada planeta é um projeto publicado"></canvas>
+            <div class="pl-labels" id="pl-labels"></div>
             <!-- Sem WebGL: colagem estática dos projetos -->
-            <div class="hero-fallback">
-                <img src="img/projetos/gconds.webp" alt="" loading="lazy">
-                <img src="img/projetos/snake.webp" alt="" loading="lazy">
-                <img src="img/projetos/spazio.webp" alt="" loading="lazy">
-                <img src="img/projetos/leitucast.webp" alt="" loading="lazy">
-                <img src="img/projetos/ber.webp" alt="" loading="lazy">
-                <img src="img/projetos/sicilia.webp" alt="" loading="lazy">
+            <div class="hero-fallback" aria-hidden="true">
+                <img src="img/projetos/gconds-d.webp" alt="" loading="lazy">
+                <img src="img/projetos/snake-d.webp" alt="" loading="lazy">
+                <img src="img/projetos/spazio-d.webp" alt="" loading="lazy">
+                <img src="img/projetos/leitucast-d.webp" alt="" loading="lazy">
+                <img src="img/projetos/ber-d.webp" alt="" loading="lazy">
+                <img src="img/projetos/sicilia-d.webp" alt="" loading="lazy">
             </div>
         </div>
-        <div class="hero-tip" id="hero-tip" aria-hidden="true"><b></b><span></span></div>
 
         <div class="hero-copy">
-            <p class="eyebrow"><i class="live-dot"></i> <span id="count-live">10</span> projetos no ar agora</p>
+            <p class="eyebrow"><i class="live-dot"></i> 10 projetos em órbita, todos no ar</p>
             <h1 class="display" data-split>
                 Sistemas, sites,<br>
                 apps e <em>jogos</em><br>
                 que já estão <span class="hl">no ar.</span>
             </h1>
             <p class="lead">
-                Sou a RYKE Sistemas. Aqui você não vê mockup: cada projeto abaixo
-                está publicado e pode ser aberto agora. Gestão de condomínios,
-                lojas, apps com IA que roda no próprio celular e jogos 3D.
+                Cada planeta é um projeto publicado pela RYKE Sistemas.
+                Toque em um para voar até ele e ver o projeto funcionando,
+                no computador e no celular.
             </p>
             <div class="btn-row">
-                <a href="#projetos" class="btn btn-solid">Explorar projetos <span>↓</span></a>
+                <a href="#projetos" class="btn btn-solid">Ver todos os projetos <span>↓</span></a>
                 <a href="/snake/" class="btn btn-line">Jogar Snake 3D</a>
             </div>
         </div>
 
+        <!-- Painel do planeta (aparece ao voar até um projeto) -->
+        <aside class="planet-panel" id="planet-panel" hidden aria-live="polite">
+            <div class="pp-nav">
+                <button class="pp-back" id="pp-back" type="button">← Sistema solar</button>
+                <div class="pp-arrows">
+                    <button id="pp-prev" type="button" aria-label="Planeta anterior">‹</button>
+                    <button id="pp-next" type="button" aria-label="Próximo planeta">›</button>
+                </div>
+            </div>
+            <span class="pp-planet" id="pp-planet"></span>
+            <span class="tag-cat" id="pp-cat"></span>
+            <h2 id="pp-title"></h2>
+            <p id="pp-desc"></p>
+            <button class="pp-devices" id="pp-devices" type="button" aria-label="Abrir prévia interativa"></button>
+            <div class="card-links" id="pp-links"></div>
+        </aside>
+
         <div class="hero-hint" aria-hidden="true">
             <span class="mouse"><i></i></span>
-            <span class="hint-drag">Arraste a galáxia · clique numa tela</span>
+            <span class="hint-drag">Arraste para girar · toque num planeta</span>
         </div>
     </section>
 
@@ -142,11 +162,10 @@
 
         <div class="grid" id="grid">
 
-            <article class="card card-wide rv" data-id="gconds" data-cat="sistema" data-color="#ff7a1a"
-                data-shot="img/projetos/gconds.webp" data-shot2="img/projetos/gconds-app.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>gconds.com.br</span></div>
-                    <img src="img/projetos/gconds.webp" alt="Site da Conds, plataforma de gestão condominial" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card card-wide rv" data-id="gconds" data-cat="sistema" data-color="#ff7a1a" data-planet="terra" data-short="Conds" data-host="gconds.com.br" data-shot-d="img/projetos/gconds-d.webp" data-shot-m="img/projetos/gconds-m.webp" data-full-d="img/projetos/gconds-d-full.webp" data-full-m="img/projetos/gconds-m-full.webp" data-live="https://gconds.com.br/">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/gconds-d.webp" alt="Site da Conds, plataforma de gestão condominial" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/gconds-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -168,11 +187,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="ber" data-cat="sistema" data-color="#ffc21a"
-                data-shot="img/projetos/ber.webp" data-shot-m="img/projetos/ber-m.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>ber-transmissoes.vercel.app</span></div>
-                    <img src="img/projetos/ber.webp" alt="Loja online da Ber Transmissões" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="ber" data-cat="sistema" data-color="#ffc21a" data-planet="jupiter" data-short="Ber" data-host="ber-transmissoes.vercel.app" data-shot-d="img/projetos/ber-d.webp" data-shot-m="img/projetos/ber-m.webp" data-full-d="img/projetos/ber-d-full.webp" data-full-m="img/projetos/ber-m-full.webp">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/ber-d.webp" alt="Loja online da Ber Transmissões" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/ber-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -193,11 +211,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="unitec" data-cat="sistema" data-color="#2f8cff"
-                data-shot="img/projetos/unitec.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>Sistema Unitec · acesso restrito</span></div>
-                    <img src="img/projetos/unitec.webp" alt="Tela de entrada do Sistema Unitec" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="unitec" data-cat="sistema" data-color="#2f8cff" data-planet="mercurio" data-short="Unitec OS" data-host="Sistema Unitec · acesso restrito" data-shot-d="img/projetos/unitec-d.webp" data-shot-m="img/projetos/unitec-m.webp">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/unitec-d.webp" alt="Tela de entrada do Sistema Unitec" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/unitec-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -215,11 +232,10 @@
                 </div>
             </article>
 
-            <article class="card card-wide rv" data-id="sicilia" data-cat="site" data-color="#4cc35a"
-                data-shot="img/projetos/sicilia.webp" data-shot-m="img/projetos/sicilia-m.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>parquesicilia.com.br</span></div>
-                    <img src="img/projetos/sicilia.webp" alt="Portal do Condomínio Parque Sicília" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card card-wide rv" data-id="sicilia" data-cat="site" data-color="#4cc35a" data-planet="saturno" data-short="Parque Sicília" data-host="parquesicilia.com.br" data-shot-d="img/projetos/sicilia-d.webp" data-shot-m="img/projetos/sicilia-m.webp" data-full-d="img/projetos/sicilia-d-full.webp" data-full-m="img/projetos/sicilia-m-full.webp">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/sicilia-d.webp" alt="Portal do Condomínio Parque Sicília" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/sicilia-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -239,11 +255,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="spazio" data-cat="site" data-color="#e2b45a"
-                data-shot="img/projetos/spazio.webp" data-shot-m="img/projetos/spazio-m.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>site-spazio.vercel.app</span></div>
-                    <img src="img/projetos/spazio.webp" alt="Site do condomínio Spazio Moinho Velho" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="spazio" data-cat="site" data-color="#e2b45a" data-planet="urano" data-short="Spazio" data-host="site-spazio.vercel.app" data-shot-d="img/projetos/spazio-d.webp" data-shot-m="img/projetos/spazio-m.webp" data-full-d="img/projetos/spazio-d-full.webp" data-full-m="img/projetos/spazio-m-full.webp" data-live="https://site-spazio.vercel.app/">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/spazio-d.webp" alt="Site do condomínio Spazio Moinho Velho" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/spazio-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -263,11 +278,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="excellence" data-cat="site" data-color="#e23b3b"
-                data-shot="img/projetos/excellence.webp" data-shot-m="img/projetos/excellence-m.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>excellence-3d.vercel.app</span></div>
-                    <img src="img/projetos/excellence.webp" alt="Site da Excellence Condomínios" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="excellence" data-cat="site" data-color="#e23b3b" data-planet="venus" data-short="Excellence" data-host="excellence-3d.vercel.app" data-shot-d="img/projetos/excellence-d.webp" data-shot-m="img/projetos/excellence-m.webp" data-live="https://excellence-3d.vercel.app/">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/excellence-d.webp" alt="Site da Excellence Condomínios" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/excellence-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -286,11 +300,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="leitucast" data-cat="app" data-color="#e9a93a"
-                data-shot="img/projetos/leitucast.webp" data-shot-m="img/projetos/leitucast-m.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/leitucast</span></div>
-                    <img src="img/projetos/leitucast.webp" alt="App LeituCast de leitura e audiolivros" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="leitucast" data-cat="app" data-color="#e9a93a" data-planet="netuno" data-short="LeituCast" data-host="rykesistemas.com.br/leitucast" data-shot-d="img/projetos/leitucast-d.webp" data-shot-m="img/projetos/leitucast-m.webp" data-live="/leitucast/">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/leitucast-d.webp" alt="App LeituCast de leitura e audiolivros" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/leitucast-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -311,11 +324,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="treinos" data-cat="app" data-color="#2f6bff"
-                data-shot="img/projetos/treinos.webp" data-shot-m="img/projetos/treinos-m.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/treinos</span></div>
-                    <img src="img/projetos/treinos.webp" alt="App Ryke Treinos" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="treinos" data-cat="app" data-color="#2f6bff" data-planet="ceres" data-short="Treinos" data-host="rykesistemas.com.br/treinos" data-shot-d="img/projetos/treinos-d.webp" data-shot-m="img/projetos/treinos-m.webp" data-full-d="img/projetos/treinos-d-full.webp" data-full-m="img/projetos/treinos-m-full.webp" data-live="/treinos/">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/treinos-d.webp" alt="App Ryke Treinos" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/treinos-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -336,11 +348,10 @@
                 </div>
             </article>
 
-            <article class="card rv" data-id="keeper" data-cat="app" data-color="#2a8a72"
-                data-shot="img/projetos/keeper.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/keeper</span></div>
-                    <img src="img/projetos/keeper.webp" alt="App Keeper" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card rv" data-id="keeper" data-cat="app" data-color="#2a8a72" data-planet="lua" data-short="Keeper" data-host="rykesistemas.com.br/keeper" data-shot-d="img/projetos/keeper-d.webp" data-shot-m="img/projetos/keeper-m.webp">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/keeper-d.webp" alt="App Keeper" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/keeper-m.webp" alt="" loading="lazy" decoding="async" width="420" height="909"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -361,11 +372,10 @@
                 </div>
             </article>
 
-            <article class="card card-wide rv" data-id="snake" data-cat="jogo" data-color="#5fd03a"
-                data-shot="img/projetos/snake.webp">
-                <div class="card-media">
-                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/snake</span></div>
-                    <img src="img/projetos/snake.webp" alt="Menu do jogo Snake 3D" loading="lazy" decoding="async" width="1200" height="750">
+            <article class="card card-wide rv" data-id="snake" data-cat="jogo" data-color="#5fd03a" data-planet="marte" data-short="Snake 3D" data-host="rykesistemas.com.br/snake" data-shot-d="img/projetos/snake-d.webp" data-live="/snake/">
+                <div class="card-media devices">
+                    <div class="dv-monitor"><div class="dv-bezel"><div class="dv-screen"><img src="img/projetos/snake-d.webp" alt="Menu do jogo Snake 3D" loading="lazy" decoding="async" width="1200" height="750"></div></div><span class="dv-neck"></span><span class="dv-foot"></span></div>
+                    <div class="dv-phone dv-land"><span class="dv-notch"></span><div class="dv-screen"><img src="img/projetos/snake-d.webp" alt="" loading="lazy" decoding="async" width="1200" height="750"></div></div>
                     <span class="glare" aria-hidden="true"></span>
                 </div>
                 <div class="card-body">
@@ -474,12 +484,6 @@
                 <p>Acesso remoto entre computadores em redes diferentes: número de 9 dígitos, senha, tela em 1080p, teclado e mouse, com conexão direta e criptografada.</p>
                 <div class="tags"><span>WebRTC</span><span>P2P</span><span>DTLS-SRTP</span></div>
             </div>
-            <div class="off rv">
-                <span class="off-kind">Ferramenta · visão computacional</span>
-                <h3>Leitor de hidrômetros</h3>
-                <p>Lê as fotos dos hidrômetros do condomínio com IA de visão, separa os dígitos certos e entrega a planilha pronta, marcando o que precisa de revisão.</p>
-                <div class="tags"><span>Python</span><span>IA de visão</span><span>Excel</span></div>
-            </div>
         </div>
     </section>
 
@@ -547,6 +551,7 @@
         </nav>
         <span>Feito à mão, linha por linha.</span>
     </div>
+    <p class="credits">Texturas dos planetas: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0), baseadas em dados da NASA.</p>
 </footer>
 
 <a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener" class="wa" aria-label="Falar no WhatsApp">
@@ -557,8 +562,23 @@
 <dialog class="modal" id="modal" aria-labelledby="modal-title">
     <button class="modal-x" id="modal-x" aria-label="Fechar">×</button>
     <div class="modal-media">
-        <div class="m-desk"><div class="browser"><i></i><i></i><i></i><span id="modal-host"></span></div><img id="modal-shot" alt=""></div>
-        <div class="m-phone" id="modal-phone"><img id="modal-shot-m" alt=""></div>
+        <div class="viewer-tabs" role="tablist" aria-label="Como ver o projeto">
+            <button type="button" role="tab" data-view="desk" class="on" aria-selected="true">🖥 Computador</button>
+            <button type="button" role="tab" data-view="phone" aria-selected="false">📱 Celular</button>
+            <button type="button" class="vt-live" id="vt-live" aria-pressed="false">● Ao vivo</button>
+        </div>
+        <div class="viewer" id="viewer" data-view="desk">
+            <div class="vw-monitor">
+                <div class="vw-bar"><i></i><i></i><i></i><span id="modal-host"></span></div>
+                <div class="vw-screen" id="vw-desk" tabindex="0" aria-label="Tela do computador, role para ver a página inteira"><img id="modal-shot" alt=""></div>
+                <span class="vw-neck"></span><span class="vw-foot"></span>
+            </div>
+            <div class="vw-phone" id="vw-phone-wrap">
+                <span class="vw-notch"></span>
+                <div class="vw-screen" id="vw-phone" tabindex="0" aria-label="Tela do celular, role para ver a página inteira"><img id="modal-shot-m" alt=""></div>
+            </div>
+        </div>
+        <p class="viewer-hint" id="viewer-hint">Role dentro da tela para ver a página inteira</p>
     </div>
     <div class="modal-body">
         <span class="tag-cat" id="modal-cat"></span>
@@ -572,6 +592,6 @@
 
 <!-- Interface em js/main.js; cenas 3D (Three.js) carregam sob demanda.
      Se o CDN do Three.js falhar, o site continua completo, só sem 3D. -->
-<script type="module" src="js/main.js?v=20261213"></script>
+<script type="module" src="js/main.js?v=20261214"></script>
 </body>
 </html>
