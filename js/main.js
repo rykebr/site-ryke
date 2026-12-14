@@ -391,6 +391,7 @@ if (!hasWebGL()) {
     }
     function onFocus(id) {
         hero.classList.toggle('is-focus', !!id);
+        root.classList.toggle('pl-focus', !!id);
         if (id) {
             fillPanel(id);
             panel.hidden = false;
@@ -427,6 +428,7 @@ if (!hasWebGL()) {
         solar = await initSolar($('#hero-gl'), {
             ...opts,
             labels: $('#pl-labels'),
+            avoid: $('.hero-copy'),
             projects: projects.map(({ id, title, short, color, planet }) => ({ id, title, short, color, planet })),
             onFocus,
         });

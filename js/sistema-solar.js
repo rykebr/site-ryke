@@ -53,7 +53,7 @@ export const BODIES = [
 ];
 const SUN_R = 4.2;
 
-export async function initSolar(canvas, { projects, onFocus, onReady, reduced, mobile, labels }) {
+export async function initSolar(canvas, { projects, onFocus, onReady, reduced, mobile, labels, avoid }) {
     const lowEnd = mobile || (navigator.hardwareConcurrency || 8) <= 4;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance', stencil: false });
     let dprMax = Math.min(devicePixelRatio, mobile ? 1.6 : 1.75);
@@ -407,7 +407,7 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.7 + Math.random() * 0.5); p.setXYZ(i, v.x, v.y * 0.8, v.z); }
         rockGeo.computeVertexNormals();
     }
-    const belt = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x8c8276, roughness: 1, flatShading: true }), beltCount);
+    const belt = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x8c8276, roughness: 1, flatShading: true, transparent: true }), beltCount);
     {
         const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), pp = new THREE.Vector3(), e = new THREE.Euler();
         const tint = new THREE.Color();
@@ -450,6 +450,10 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
 
     /* =================== CÂMERA: visão geral, voo e foco =================== */
     let W = 1, H = 1, portrait = false;
+    // órbitas externas encolhidas (escala artística) para o sistema inteiro caber na tela, inclusive em 9:16
+    let squeeze = 1, squeezeT = 1;
+    const squeezeA = a => 3.16 * Math.pow(a, 0.6);
+    let avoidRect = null;
     const view = { theta: -0.55, phi: 1.02, dist: 92, target: new THREE.Vector3() };
     const offs = { x: 0, y: 0, tx: 0, ty: 0 };
     let mode = 'overview';         // overview | flying | focus
@@ -481,14 +485,30 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
         bloom?.resolution.set(W / 2, H / 2);
         camera.aspect = W / H;
         camera.fov = portrait ? 62 : 42;
-        view.dist = portrait ? 118 : 104;
+        squeezeT = 1;
+        // distância para a órbita de Netuno (encolhida) caber: em pé, na largura toda; deitado, na parte à direita do texto
+        const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (W / H);
+        view.dist = portrait ? Math.max(110, 42 / tanH) : Math.max(100, 40 / (tanH * 0.56));
+        if (avoid) {
+            // une os retângulos dos filhos (o bloco em si tem padding grande no celular)
+            const c = canvas.getBoundingClientRect();
+            avoidRect = null;
+            const range = document.createRange();
+            for (const k of avoid.children) {
+                range.selectNodeContents(k);           // só onde há texto, não a largura toda do bloco
+                const a = range.getBoundingClientRect();
+                if (!a.width) continue;
+                const r = { l: a.left - c.left - 12, r: a.right - c.left + 12, t: a.top - c.top - 12, b: a.bottom - c.top + 12 };
+                avoidRect = avoidRect ? { l: Math.min(avoidRect.l, r.l), r: Math.max(avoidRect.r, r.r), t: Math.min(avoidRect.t, r.t), b: Math.max(avoidRect.b, r.b) } : r;
+            }
+        }
         if (mode === 'overview') view.phi = portrait ? 0.42 : 1.0;
         camera.updateProjectionMatrix();
     }
     new ResizeObserver(layout).observe(canvas);
 
     function setOffsetTargets() {
-        if (mode === 'overview') { offs.tx = portrait ? 0 : -0.17; offs.ty = portrait ? 0.2 : 0; }
+        if (mode === 'overview') { offs.tx = portrait ? 0 : -0.22; offs.ty = portrait ? 0.2 : 0; }
         else { offs.tx = portrait ? 0 : -0.2; offs.ty = portrait ? 0.24 : 0; }
     }
 
@@ -520,7 +540,7 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
         fly = { t: reduced ? 1 : 0, dur: 1.9, to: 'overview' };
         mode = 'flying';
         focused = null;
-        offs.tx = portrait ? 0 : -0.17; offs.ty = portrait ? 0.2 : 0;
+        offs.tx = portrait ? 0 : -0.22; offs.ty = portrait ? 0.2 : 0;
         onFocus?.(null);
     }
 
@@ -641,18 +661,28 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
         simT += dt * timeScale * (reduced ? 0.25 : 1);
 
         // órbitas
+        squeeze += (squeezeT - squeeze) * Math.min(1, dt * 4);
         for (const b of bodies) {
             const ang = b.angle + simT * b.speed * 0.045;
+            if (!b.parent) {
+                b.A = b.a + (squeezeA(b.a) - b.a) * squeeze;
+                b.orbit.scale.setScalar(b.A / b.a);
+            }
             if (b.parent) {
                 const p = byKey[b.parent].group.position;
                 b.group.position.set(p.x + Math.cos(ang * 3) * b.a, p.y, p.z + Math.sin(ang * 3) * b.a);
             } else {
-                b.group.position.set(Math.cos(ang) * b.a, 0, Math.sin(ang) * b.a);
+                b.group.position.set(Math.cos(ang) * b.A, 0, Math.sin(ang) * b.A);
             }
             b.mesh.rotation.y += dt * b.rot * 0.25;
             if (b.clouds) b.clouds.rotation.y += dt * b.rot * 0.32;
         }
         belt.rotation.y = simT * 0.012;
+        belt.scale.setScalar(1 - 0.1 * squeeze);
+        // no close-up as pedras viram borrões na frente da câmera: somem (menos em Ceres, que mora no cinturão)
+        const beltOp = mode === 'overview' || focused?.key === 'ceres' ? 1 : 0;
+        belt.material.opacity += (beltOp - belt.material.opacity) * Math.min(1, dt * 3);
+        belt.visible = belt.material.opacity > 0.01;
         sunMesh.rotation.y = time.value * 0.02;
         proms.forEach((m, i) => { const s = 1 + Math.sin(time.value * 0.6 + m.userData.phase) * 0.06; m.scale.setScalar(s); });
 
@@ -719,10 +749,13 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
                 const below = !!b.parent;   // a Lua fica com o rótulo embaixo, para não cobrir o da Terra
                 tmpV2.copy(wp); tmpV2.y += (below ? -1 : 1) * b.r * (b.rings ? 1.3 : 1.15);
                 tmpV2.project(camera);
-                const vis = tmpV2.z < 1 && mode === 'overview' && introT > 0.75;
+                const sx = (tmpV2.x * 0.5 + 0.5) * W, sy = (-tmpV2.y * 0.5 + 0.5) * H;
+                // some quando o planeta está fora da tela ou atrás do texto do topo
+                const inText = avoidRect && sx > avoidRect.l && sx < avoidRect.r && sy > avoidRect.t && sy < avoidRect.b;
+                const vis = tmpV2.z < 1 && mode === 'overview' && introT > 0.75 && !inText && sx > -20 && sx < W + 20 && sy > 0 && sy < H;
                 if (vis) {
                     const hw = ((el._w ||= el.offsetWidth) || 90) / 2 + 8;   // mantém o rótulo inteiro dentro da tela
-                    const x = Math.min(W - hw, Math.max(hw, (tmpV2.x * 0.5 + 0.5) * W)), y = (-tmpV2.y * 0.5 + 0.5) * H;
+                    const x = Math.min(W - hw, Math.max(hw, sx)), y = sy;
                     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${below ? '14px' : '-100%'})`;
                     el.classList.toggle('below', below);
                 }
