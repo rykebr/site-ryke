@@ -193,7 +193,7 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
                 col += vec3(1., .75, .4) * smoothstep(.55, .8, cells) * (1. - mu) * .35;
                 // escurecimento de borda (limb darkening)
                 vec3 limb = mix(vec3(1.0, .38, .08), vec3(1.25, 1.08, .9), pow(mu, .55));
-                col *= limb * 2.1;
+                col *= limb * 1.45;
                 gl_FragColor = vec4(col, 1.);
             }`,
     });
@@ -211,7 +211,7 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
                 float i = pow(clamp(.92 - dot(vN, vec3(0., 0., 1.)), 0., 1.), 3.2);
                 float n = fbm(vP * 4. + vec3(uTime * .05));
                 i *= .75 + n * .6;
-                gl_FragColor = vec4(vec3(1., .55, .18) * i * 1.6, i);
+                gl_FragColor = vec4(vec3(1., .55, .18) * i * .9, i * .7);
             }`,
     });
     sun.add(new THREE.Mesh(new THREE.SphereGeometry(SUN_R * 1.28, 64, 48), coronaMat));
@@ -228,16 +228,16 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
                 float a = atan(vUv.y, vUv.x);
                 float rays = snoise(vec3(cos(a) * 2.5, sin(a) * 2.5, uTime * .08)) * .5 + .5;
                 rays = pow(rays, 2.5) + .15 * (snoise(vec3(cos(a) * 9., sin(a) * 9., uTime * .15)) * .5 + .5);
-                float core = .19;
-                float glow = exp(-(d - core) * 5.) * step(core * .9, d);
+                float core = .27;
+                float glow = exp(-(d - core) * 7.) * step(core * .9, d);
                 float streak = rays * exp(-(d - core) * 2.2) * step(core * .9, d);
-                float halo = exp(-d * 2.6) * .35;
-                float v = glow * .9 + streak * .55 + halo;
+                float halo = exp(-d * 3.2) * .1;
+                float v = glow * .5 + streak * .42 + halo;
                 v *= smoothstep(1., .6, d);
                 gl_FragColor = vec4(vec3(1., .62, .25) * v, v);
             }`,
     });
-    const rays = new THREE.Mesh(new THREE.PlaneGeometry(SUN_R * 11, SUN_R * 11), raysMat);
+    const rays = new THREE.Mesh(new THREE.PlaneGeometry(SUN_R * 7.5, SUN_R * 7.5), raysMat);
     sun.add(rays);
 
     // Proeminências: arcos de plasma saindo da borda
@@ -439,7 +439,7 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
             ]);
             composer = new EffectComposer(renderer);
             composer.addPass(new RenderPass(scene, camera));
-            bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.82);
+            bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.4, 0.93);
             composer.addPass(bloom);
             composer.addPass(new OutputPass());
         } catch (err) {

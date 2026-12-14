@@ -23,6 +23,11 @@ themeBtn?.addEventListener('click', () => {
 });
 const currentTheme = () => root.getAttribute('data-theme') || 'dark';
 
+/* ---------- Espaço de fundo (estrelas, galáxias, foguete) em todas as seções ---------- */
+import('./cosmos.js?v=20261218')
+    .then(m => m.initCosmos($('#cosmos'), { reduced, mobile: !finePointer }))
+    .catch(err => console.warn('[cosmos]', err));
+
 /* ---------- Menu de celular ---------- */
 const burger = $('#burger');
 const menu = $('#menu-full');
