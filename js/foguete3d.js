@@ -451,11 +451,11 @@ export function initLaunch(canvas, { reduced, mobile }) {
     smokeGeo.setAttribute('aSize', new THREE.BufferAttribute(sSize, 1).setUsage(THREE.DynamicDrawUsage));
     smokeGeo.setAttribute('aRot', new THREE.BufferAttribute(sRot, 1));
     smokeGeo.setAttribute('aKind', new THREE.BufferAttribute(sKind, 1));
-    const smokeU = { uTex: { value: smokeTex }, uScale: { value: 400 }, uFlame: { value: new THREE.Vector3() }, uPow: { value: 0 }, uSun: { value: sunDir }, uAmb: { value: new THREE.Color(0.5, 0.45, 0.5) } };
+    const smokeU = { uTex: { value: smokeTex }, uScale: { value: 400 }, uMax: { value: lowEnd ? 280 : 900 }, uFlame: { value: new THREE.Vector3() }, uPow: { value: 0 }, uSun: { value: sunDir }, uAmb: { value: new THREE.Color(0.5, 0.45, 0.5) } };
     const smokeMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: smokeU, fog: false,
         vertexShader: /* glsl */`
-            uniform float uScale; uniform vec3 uFlame; uniform float uPow;
+            uniform float uScale, uMax; uniform vec3 uFlame; uniform float uPow;
             attribute float aAge, aSize, aRot, aKind;
             varying float vAge, vRot, vHeat, vKind;
             void main(){
@@ -463,7 +463,7 @@ export function initLaunch(canvas, { reduced, mobile }) {
                 vec4 mv = modelViewMatrix * vec4(position, 1.);
                 float d = distance(position, uFlame);
                 vHeat = uPow * exp(-d / 7.) * (1. - aKind);
-                gl_PointSize = min(aSize * uScale / -mv.z, 900.);
+                gl_PointSize = min(aSize * uScale / -mv.z, uMax);
                 gl_Position = projectionMatrix * mv;
             }`,
         fragmentShader: /* glsl */`
@@ -571,6 +571,7 @@ export function initLaunch(canvas, { reduced, mobile }) {
     }
     new ResizeObserver(layout).observe(canvas);
     layout();
+    renderer.compile(scene, camera);
 
     /* =================== ESTADO PELO PROGRESSO =================== */
     let target = 0, prog = 0;

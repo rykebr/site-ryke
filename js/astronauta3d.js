@@ -133,14 +133,14 @@ export function initAstronaut(canvas, { reduced, mobile, stage }) {
         t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3);
         return t;
     })();
-    const fabric = new THREE.MeshPhysicalMaterial({ color: 0xefede6, roughness: 0.88, sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffffff), bumpMap: weave, bumpScale: 1.2 });
-    const glove = new THREE.MeshPhysicalMaterial({ color: 0xd8d4cb, roughness: 0.75, sheen: 0.6, sheenColor: new THREE.Color(0xffffff), bumpMap: weave, bumpScale: 0.6 });
+    const fabric = new THREE.MeshPhysicalMaterial({ color: 0xefede6, roughness: 0.88, sheen: lowEnd ? 0 : 1, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffffff), bumpMap: weave, bumpScale: 1.2 });
+    const glove = new THREE.MeshPhysicalMaterial({ color: 0xd8d4cb, roughness: 0.75, sheen: lowEnd ? 0 : 0.6, sheenColor: new THREE.Color(0xffffff), bumpMap: weave, bumpScale: 0.6 });
     const shell = new THREE.MeshPhysicalMaterial({ color: 0xf4f3f0, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 });
     const metal = new THREE.MeshStandardMaterial({ color: 0xb9bcc4, roughness: 0.25, metalness: 1 });
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x3b3e46, roughness: 0.4, metalness: 0.8 });
     const orange = new THREE.MeshPhysicalMaterial({ color: 0xff5b1f, roughness: 0.55, sheen: 0.5 });
     const visorMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffbe55, metalness: 1, roughness: 0.07, iridescence: 0.3, iridescenceIOR: 1.6, envMapIntensity: 2.4,
+        color: 0xffbe55, metalness: 1, roughness: 0.07, iridescence: lowEnd ? 0 : 0.3, iridescenceIOR: 1.6, envMapIntensity: 2.4,
     });
     const rubber = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.9 });
 
@@ -285,7 +285,24 @@ export function initAstronaut(canvas, { reduced, mobile, stage }) {
     const tetherPts = Array.from({ length: 7 }, () => new THREE.Vector3());
     const tetherCurve = new THREE.CatmullRomCurve3(tetherPts);
     const tetherMat = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.7 });
-    let tether = null;
+    // tubo com vértices fixos: a cada quadro só reescreve as posições (sem criar geometria nova)
+    const TS = 48, TR = 6, TRAD = 0.022;
+    const tGeo = new THREE.BufferGeometry();
+    const tPos = new Float32Array((TS + 1) * (TR + 1) * 3), tNor = new Float32Array((TS + 1) * (TR + 1) * 3);
+    tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3).setUsage(THREE.DynamicDrawUsage));
+    tGeo.setAttribute('normal', new THREE.BufferAttribute(tNor, 3).setUsage(THREE.DynamicDrawUsage));
+    {
+        const idx = [];
+        for (let i = 0; i < TS; i++) for (let j = 0; j < TR; j++) {
+            const a = i * (TR + 1) + j, b = (i + 1) * (TR + 1) + j;
+            idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+        tGeo.setIndex(idx);
+    }
+    const tether = new THREE.Mesh(tGeo, tetherMat);
+    tether.frustumCulled = false;
+    scene.add(tether);
+    const tP = new THREE.Vector3(), tT = new THREE.Vector3(), tN = new THREE.Vector3(), tB = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tmpS = new THREE.Vector3();
     function updateTether(t) {
         const start = new THREE.Vector3(-0.45, -0.3, -0.2);
         body.localToWorld(start);
@@ -293,9 +310,21 @@ export function initAstronaut(canvas, { reduced, mobile, stage }) {
             const k = i / (tetherPts.length - 1);
             p.set(lerp(start.x, -5, k) + Math.sin(t * 0.6 + k * 4) * 0.35 * k, lerp(start.y, 7, k * k) + Math.sin(t * 0.8 + k * 5) * 0.4 * k, lerp(start.z, -16, k));
         });
-        tether?.geometry.dispose();
-        if (!tether) { tether = new THREE.Mesh(undefined, tetherMat); scene.add(tether); }
-        tether.geometry = new THREE.TubeGeometry(tetherCurve, 48, 0.022, 6, false);
+        for (let i = 0; i <= TS; i++) {
+            const u = i / TS;
+            tetherCurve.getPoint(u, tP);
+            tetherCurve.getTangent(u, tT);
+            tN.crossVectors(tT, UP).normalize();
+            tB.crossVectors(tT, tN).normalize();
+            for (let j = 0; j <= TR; j++) {
+                const a = (j / TR) * Math.PI * 2, k = (i * (TR + 1) + j) * 3;
+                tmpS.copy(tN).multiplyScalar(Math.cos(a)).addScaledVector(tB, Math.sin(a));
+                tNor[k] = tmpS.x; tNor[k + 1] = tmpS.y; tNor[k + 2] = tmpS.z;
+                tPos[k] = tP.x + tmpS.x * TRAD; tPos[k + 1] = tP.y + tmpS.y * TRAD; tPos[k + 2] = tP.z + tmpS.z * TRAD;
+            }
+        }
+        tGeo.attributes.position.needsUpdate = true;
+        tGeo.attributes.normal.needsUpdate = true;
     }
     const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -325,6 +354,9 @@ export function initAstronaut(canvas, { reduced, mobile, stage }) {
     }
     new ResizeObserver(layout).observe(canvas);
     layout();
+    updateTether(0);
+    renderer.compile(scene, camera);
+    renderer.render(scene, camera);
 
     const clock = new THREE.Clock();
     let raf = 0, active = false, t = 0, waveAuto = 4;
@@ -362,7 +394,7 @@ export function initAstronaut(canvas, { reduced, mobile, stage }) {
         screenMat.color.setHSL(0.53, 0.9, 0.55 + Math.sin(t * 3) * 0.1);
         tip.visible = Math.sin(t * 3.4) > 0.2;
         astro.updateMatrixWorld(true);
-        if (!lowEnd || Math.floor(t * 30) % 2 === 0) updateTether(t);
+        updateTether(t);
 
         renderer.render(scene, camera);
     }

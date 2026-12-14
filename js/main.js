@@ -336,6 +336,15 @@ function hasWebGL() {
     } catch (e) { return false; }
 }
 
+{
+    const covering = new Set();
+    const waObs = new IntersectionObserver(entries => {
+        for (const e of entries) e.isIntersecting ? covering.add(e.target) : covering.delete(e.target);
+        root.classList.toggle('wa-hide', covering.size > 0);
+    }, { threshold: 0.15 });
+    ['#hero', '#contato'].forEach(sel => { const el = $(sel); if (el) waObs.observe(el); });
+}
+
 if (!hasWebGL()) {
     root.classList.add('no-webgl');
 } else {
