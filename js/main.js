@@ -441,6 +441,57 @@ if (!hasWebGL()) {
         return initSnake($('#snake-gl'), { ...opts, onScore: n => { $('#snake-score').textContent = n; } });
     });
 
+    /* Lançamento: a rolagem dentro da seção conduz o foguete */
+    const launch = $('#lancamento');
+    if (launch && !reduced) {
+        const steps = [...launch.querySelectorAll('#launch-steps li')];
+        const tLabel = $('#lt-t'), altEl = $('#lt-alt'), velEl = $('#lt-vel');
+        let rocket = null, lastStep = -1, launchVisible = false;
+        const progress = () => {
+            const r = launch.getBoundingClientRect();
+            return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
+        };
+        const onScroll = () => {
+            const p = progress();
+            rocket?.setProgress(p);
+            const step = p < 0.2 ? 0 : p < 0.44 ? 1 : p < 0.7 ? 2 : 3;
+            if (step !== lastStep) {
+                lastStep = step;
+                steps.forEach((li, i) => { li.classList.toggle('on', i === step); li.classList.toggle('done', i < step); });
+            }
+            launch.classList.toggle('past-cue', p > 0.04);
+        };
+        addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+        // telemetria: atualiza junto com a cena
+        const tick = () => {
+            if (!launchVisible) return;
+            const p = progress();
+            tLabel.textContent = p < 0.72 ? `T-${3 - lastStep}` : p < 0.76 ? 'IGNIÇÃO' : 'DECOLAGEM';
+            altEl.textContent = Math.round(rocket.alt).toLocaleString('pt-BR');
+            velEl.textContent = Math.round(rocket.vel).toLocaleString('pt-BR');
+            requestAnimationFrame(tick);
+        };
+        mountWhenNear(launch, async () => {
+            const { initLaunch } = await import('./foguete3d.js');
+            rocket = initLaunch($('#launch-gl'), opts);
+            rocket.setProgress(progress());
+            return {
+                setActive(on) {
+                    rocket.setActive(on);
+                    if (on && !launchVisible) { launchVisible = true; requestAnimationFrame(tick); }
+                    if (!on) launchVisible = false;
+                },
+            };
+        });
+    }
+
+    /* Astronauta na seção de contato */
+    mountWhenNear($('#contact-space'), async () => {
+        const { initAstronaut } = await import('./astronauta3d.js');
+        return initAstronaut($('#astro-gl'), { ...opts, stage: $('#contact-space') });
+    });
+
     mountWhenNear($('.ai-stage'), async () => {
         const { initNeural } = await import('./neural3d.js');
         return initNeural($('#ai-gl'), opts);

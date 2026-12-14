@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261214">
+    <link rel="stylesheet" href="style.css?v=20261215">
     <script>
         (function () {
             var s = null;
@@ -502,19 +502,43 @@
             <div class="svc rv"><span class="svc-ico">↻</span><h3>No ar e evoluindo</h3><p>Publicação, domínio, HTTPS, backups e melhorias contínuas depois do lançamento.</p></div>
         </div>
 
-        <ol class="steps">
-            <li class="rv"><em>01</em><b>Conversa</b><span>Entendo o problema e quem vai usar.</span></li>
-            <li class="rv"><em>02</em><b>Desenho</b><span>Escopo, prazo, visual e tecnologia.</span></li>
-            <li class="rv"><em>03</em><b>Construção</b><span>Entregas em etapas para você testar.</span></li>
-            <li class="rv"><em>04</em><b>No ar</b><span>Publico, treino a equipe e sigo junto.</span></li>
-        </ol>
+    </section>
+
+    <!-- ================= LANÇAMENTO: como um projeto vai ao ar ================= -->
+    <section class="launch" id="lancamento" aria-labelledby="launch-title">
+        <div class="launch-pin">
+            <canvas id="launch-gl" aria-hidden="true"></canvas>
+            <div class="launch-hud">
+                <span class="launch-kicker">Contagem regressiva</span>
+                <h2 id="launch-title">Do primeiro papo<br>ao lançamento</h2>
+                <ol class="steps launch-steps" id="launch-steps">
+                    <li class="rv"><em>T-3</em><b>Conversa</b><span>Entendo o problema e quem vai usar. A ideia vira esboço.</span></li>
+                    <li class="rv"><em>T-2</em><b>Desenho</b><span>Escopo, prazo, visual e tecnologia. A planta fica pronta.</span></li>
+                    <li class="rv"><em>T-1</em><b>Construção</b><span>Entregas em etapas para você testar enquanto ganha forma.</span></li>
+                    <li class="rv"><em>T-0</em><b>No ar</b><span>Publico, treino a equipe e sigo junto depois do lançamento.</span></li>
+                </ol>
+            </div>
+            <div class="launch-telemetry" aria-hidden="true">
+                <span class="lt-t" id="lt-t">T-3</span>
+                <span>ALT <b id="lt-alt">0</b> km</span>
+                <span>VEL <b id="lt-vel">0</b> km/h</span>
+            </div>
+            <span class="launch-cue" aria-hidden="true">Role para lançar ↓</span>
+        </div>
     </section>
 
     <!-- ================= 05 · CONTATO ================= -->
     <section class="contact" id="contato">
+        <div class="contact-space" id="contact-space">
+            <canvas id="astro-gl" aria-hidden="true"></canvas>
+            <div class="contact-head">
+                <span class="sec-num">05</span>
+                <h2 class="display-md" data-split>Vamos colocar<br>o seu no ar<span class="hl">.</span></h2>
+            </div>
+            <span class="astro-hint" aria-hidden="true">Toque no astronauta para ele acenar</span>
+        </div>
+        <div class="contact-grid">
         <div class="contact-left">
-            <span class="sec-num">05</span>
-            <h2 class="display-md" data-split>Vamos colocar<br>o seu no ar<span class="hl">.</span></h2>
             <p>Conte a ideia em uma frase. Eu respondo no WhatsApp com os próximos passos e um orçamento sem compromisso.</p>
             <a class="contact-wa" href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener">(15) 98161-8716 ↗</a>
         </div>
@@ -535,6 +559,7 @@
             <button type="submit" class="btn btn-solid btn-block">Enviar no WhatsApp <span>→</span></button>
             <p class="form-note">Resposta rápida. Orçamento sem compromisso.</p>
         </form>
+        </div>
     </section>
 </main>
 
@@ -592,6 +617,6 @@
 
 <!-- Interface em js/main.js; cenas 3D (Three.js) carregam sob demanda.
      Se o CDN do Three.js falhar, o site continua completo, só sem 3D. -->
-<script type="module" src="js/main.js?v=20261214"></script>
+<script type="module" src="js/main.js?v=20261215"></script>
 </body>
 </html>
