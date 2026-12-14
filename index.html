@@ -3,449 +3,582 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RYKE — Estúdio de Sistemas &amp; Sites</title>
-    <meta name="description" content="RYKE constrói sistemas sob medida, sites modernos e automações. Estúdio de desenvolvimento digital. Peça um orçamento.">
-    <link rel="stylesheet" href="style.css">
+    <title>RYKE Sistemas — sistemas, sites, apps e jogos no ar</title>
+    <meta name="description" content="Portfólio da RYKE Sistemas: sistemas de gestão, sites 3D, apps com IA própria no aparelho e jogos. Tudo no ar, pronto para abrir e testar. Sorocaba/SP.">
+    <meta name="theme-color" content="#07070b">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="RYKE Sistemas — sistemas, sites, apps e jogos no ar">
+    <meta property="og:description" content="Sistemas de gestão, sites 3D, apps com IA no aparelho e jogos. Abra e teste cada projeto.">
+    <meta property="og:image" content="https://www.rykesistemas.com.br/img/og.jpg">
+    <meta property="og:url" content="https://www.rykesistemas.com.br/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307070b'/%3E%3Cpath d='M18 48V16h16a10 10 0 0 1 0 20H26l14 12' fill='none' stroke='%23ff5b1f' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261213">
     <script>
         (function () {
-            var s = localStorage.getItem('ryke-theme');
+            var s = null;
+            try { s = localStorage.getItem('ryke-theme'); } catch (e) {}
             document.documentElement.setAttribute('data-theme', s || 'dark');
+            document.documentElement.classList.add('js');
         })();
     </script>
-    <!-- Sem JS, nada pode ficar invisível -->
-    <noscript><style>
-        .rv, .sc-list li, .ln b { opacity: 1 !important; transform: none !important; }
-        #gl { display: none; }
-    </style></noscript>
+    <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }
+    </script>
 </head>
 <body>
 
-<!-- Campo de partículas WebGL (Three.js) -->
-<canvas id="gl" aria-hidden="true"></canvas>
+<div id="progress" aria-hidden="true"></div>
 
-<div id="progress"></div>
-<div id="cursor" aria-hidden="true"><span id="cursor-label"></span></div>
-
-<!-- ================= TOPBAR ================= -->
+<!-- ================= TOPO ================= -->
 <header class="topbar" id="topbar">
-    <a href="#top" class="wordmark" data-cursor="link">RYKE<sup>®</sup></a>
+    <a href="#top" class="wordmark" aria-label="RYKE Sistemas, início">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 48V16h16a10 10 0 0 1 0 20H26l14 12" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        RYKE<span>sistemas</span>
+    </a>
 
     <nav class="topnav" aria-label="Navegação principal">
-        <a href="#servicos" data-cursor="link"><em>01</em> Serviços</a>
-        <a href="#projetos" data-cursor="link"><em>02</em> Projetos</a>
-        <a href="#processo" data-cursor="link"><em>03</em> Processo</a>
-        <a href="#condominios" data-cursor="link"><em>04</em> Condomínios</a>
-        <a href="#contato" data-cursor="link"><em>05</em> Contato</a>
+        <a href="#projetos">Projetos</a>
+        <a href="#jogos">Jogos</a>
+        <a href="#ia">IA</a>
+        <a href="#servicos">Serviços</a>
+        <a href="#contato">Contato</a>
     </nav>
 
     <div class="topright">
-        <span class="clock" id="clock" title="Horário local">
-            <i class="clock-dot"></i><span id="hora-atual">00:00</span>
-        </span>
-        <button class="theme-btn" id="theme-toggle" aria-label="Alternar tema" data-cursor="link">
+        <button class="icon-btn" id="theme-toggle" aria-label="Alternar tema claro e escuro">
             <svg class="i-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
             <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         </button>
-        <button class="burger" id="burger" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span></button>
+        <a href="#contato" class="btn btn-solid btn-sm">Orçamento</a>
+        <button class="burger" id="burger" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-full"><span></span><span></span></button>
     </div>
 </header>
 
-<!-- ================= MENU FULLSCREEN ================= -->
-<div class="menu-full" id="menu-full">
-    <nav>
-        <a href="#servicos"><em>01</em> Serviços</a>
-        <a href="#projetos"><em>02</em> Projetos</a>
-        <a href="#processo"><em>03</em> Processo</a>
-        <a href="#condominios"><em>04</em> Condomínios</a>
+<div class="menu-full" id="menu-full" hidden>
+    <nav aria-label="Menu">
+        <a href="#projetos"><em>01</em> Projetos</a>
+        <a href="#jogos"><em>02</em> Jogos</a>
+        <a href="#ia"><em>03</em> IA no aparelho</a>
+        <a href="#servicos"><em>04</em> Serviços</a>
         <a href="#contato"><em>05</em> Contato</a>
     </nav>
     <div class="menu-foot">
-        <a href="https://demo-sistema.onrender.com/" target="_blank" rel="noopener">Demo ao vivo ↗</a>
         <a href="/snake/">Jogar Snake 3D →</a>
-        <a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener">(15) 98161-8716</a>
+        <a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener">WhatsApp (15) 98161-8716</a>
     </div>
 </div>
 
 <main id="top">
 
-    <!-- ================= HERO ================= -->
-    <section class="hero">
-        <div class="hero-glow" aria-hidden="true"></div>
+    <!-- ================= HERO: GALÁXIA DE PROJETOS (3D) ================= -->
+    <section class="hero" id="hero">
+        <div class="hero-stage" id="hero-stage" aria-hidden="true">
+            <canvas id="hero-gl"></canvas>
+            <!-- Sem WebGL: colagem estática dos projetos -->
+            <div class="hero-fallback">
+                <img src="img/projetos/gconds.webp" alt="" loading="lazy">
+                <img src="img/projetos/snake.webp" alt="" loading="lazy">
+                <img src="img/projetos/spazio.webp" alt="" loading="lazy">
+                <img src="img/projetos/leitucast.webp" alt="" loading="lazy">
+                <img src="img/projetos/ber.webp" alt="" loading="lazy">
+                <img src="img/projetos/sicilia.webp" alt="" loading="lazy">
+            </div>
+        </div>
+        <div class="hero-tip" id="hero-tip" aria-hidden="true"><b></b><span></span></div>
 
-        <div class="meta-row">
-            <span>Estúdio de desenvolvimento</span>
-            <span>Sorocaba · SP — Brasil</span>
-            <span class="avail"><i></i> Disponível para projetos</span>
-            <span>MMXXVI</span>
+        <div class="hero-copy">
+            <p class="eyebrow"><i class="live-dot"></i> <span id="count-live">10</span> projetos no ar agora</p>
+            <h1 class="display" data-split>
+                Sistemas, sites,<br>
+                apps e <em>jogos</em><br>
+                que já estão <span class="hl">no ar.</span>
+            </h1>
+            <p class="lead">
+                Sou a RYKE Sistemas. Aqui você não vê mockup: cada projeto abaixo
+                está publicado e pode ser aberto agora. Gestão de condomínios,
+                lojas, apps com IA que roda no próprio celular e jogos 3D.
+            </p>
+            <div class="btn-row">
+                <a href="#projetos" class="btn btn-solid">Explorar projetos <span>↓</span></a>
+                <a href="/snake/" class="btn btn-line">Jogar Snake 3D</a>
+            </div>
         </div>
 
-        <h1 class="display">
-            <span class="ln"><b>SISTEMAS</b></span>
-            <span class="ln"><b>E SITES QUE</b></span>
-            <span class="ln"><b>FUNCIONAM<i class="dot">.</i></b></span>
-        </h1>
-
-        <div class="hero-grid">
-            <div class="hero-lead">
-                <p>
-                    Não entrego template. Construo sistemas sob medida e sites de
-                    última geração — do primeiro rascunho ao deploy no ar — com o
-                    design e a performance que o seu negócio precisa para vender.
-                </p>
-                <div class="btn-row">
-                    <a href="#contato" class="btn btn-solid" data-cursor="link">Começar um projeto <span>→</span></a>
-                    <a href="#projetos" class="btn btn-line" data-cursor="link">Ver projetos</a>
-                </div>
-            </div>
-
-            <ol class="hero-index">
-                <li><em>01</em> Sistemas sob medida</li>
-                <li><em>02</em> Sites &amp; landing pages</li>
-                <li><em>03</em> Web apps responsivos</li>
-                <li><em>04</em> Automações</li>
-                <li><em>05</em> Deploy &amp; hospedagem</li>
-                <li><em>06</em> Suporte &amp; evolução</li>
-            </ol>
+        <div class="hero-hint" aria-hidden="true">
+            <span class="mouse"><i></i></span>
+            <span class="hint-drag">Arraste a galáxia · clique numa tela</span>
         </div>
     </section>
 
-    <!-- ================= TICKER ================= -->
+    <!-- ================= FAIXA ================= -->
     <div class="ticker" aria-hidden="true">
         <div class="ticker-track">
-            <span>Sistemas sob medida <i>✳</i> Sites modernos <i>✳</i> Painéis de gestão <i>✳</i> Automações <i>✳</i> Deploy na nuvem <i>✳</i> Design que converte <i>✳</i></span>
-            <span>Sistemas sob medida <i>✳</i> Sites modernos <i>✳</i> Painéis de gestão <i>✳</i> Automações <i>✳</i> Deploy na nuvem <i>✳</i> Design que converte <i>✳</i></span>
+            <span>Three.js <i>✦</i> React <i>✦</i> TypeScript <i>✦</i> Supabase <i>✦</i> Node <i>✦</i> PWA <i>✦</i> IA no aparelho <i>✦</i> WebGL <i>✦</i> Android <i>✦</i> Vercel <i>✦</i> SQLite <i>✦</i> WebRTC <i>✦</i></span>
+            <span>Three.js <i>✦</i> React <i>✦</i> TypeScript <i>✦</i> Supabase <i>✦</i> Node <i>✦</i> PWA <i>✦</i> IA no aparelho <i>✦</i> WebGL <i>✦</i> Android <i>✦</i> Vercel <i>✦</i> SQLite <i>✦</i> WebRTC <i>✦</i></span>
         </div>
     </div>
 
-    <!-- ========= 01 · SERVIÇOS — SCROLL LATERAL ========= -->
-    <section class="hscroll" id="servicos" data-hscroll>
-        <div class="hscroll-pin">
-            <div class="hscroll-head">
-                <span class="sec-num">01</span>
-                <h2>Serviços</h2>
-                <span class="hint">Role para o lado →</span>
-            </div>
+    <!-- ================= NÚMEROS ================= -->
+    <section class="stats" aria-label="Números">
+        <div class="stat rv"><b data-count="10">10</b><span>projetos publicados e abertos ao público</span></div>
+        <div class="stat rv"><b data-count="3">3</b><span>apps com IA própria rodando no aparelho, sem API paga</span></div>
+        <div class="stat rv"><b data-count="33">33</b><span>fases no Snake 3D, jogável no navegador e no Android</span></div>
+        <div class="stat rv"><b>0</b><span>templates. Tudo desenhado e programado do zero</span></div>
+    </section>
 
-            <div class="hscroll-track" data-track>
-                <article class="panel">
-                    <div class="p-thumb"><img src="img/paineldoservidor.png" alt="" loading="lazy" decoding="async"></div>
-                    <span class="p-num">01</span>
-                    <h3>Sistemas sob medida</h3>
-                    <p>Plataformas de gestão, painéis administrativos e ferramentas internas construídas em cima do <em>seu</em> processo — não do processo de um software genérico.</p>
-                    <ul><li>Cadastros e permissões</li><li>Relatórios e histórico</li><li>Multiusuário</li></ul>
-                </article>
+    <!-- ================= 01 · PROJETOS ================= -->
+    <section class="projects" id="projetos">
+        <div class="sec-head">
+            <span class="sec-num">01</span>
+            <h2 data-split>Projetos no ar</h2>
+            <p>Passe o mouse para inclinar, clique para ver detalhes. Os links abrem o projeto de verdade.</p>
+        </div>
 
-                <article class="panel">
-                    <div class="p-thumb"><img src="img/leve-essa-tecnologia.png" alt="" loading="lazy" decoding="async"></div>
-                    <span class="p-num">02</span>
-                    <h3>Sites &amp; landing pages</h3>
-                    <p>Páginas rápidas, animadas e pensadas para converter visitante em cliente. Design autoral, nada de tema pronto revendido.</p>
-                    <ul><li>Design exclusivo</li><li>Otimizado para celular</li><li>Pronto para anúncios</li></ul>
-                </article>
+        <div class="filters" role="tablist" aria-label="Filtrar projetos">
+            <button class="chip is-on" data-filter="all" role="tab" aria-selected="true">Todos <sup>10</sup></button>
+            <button class="chip" data-filter="sistema" role="tab" aria-selected="false">Sistemas <sup>3</sup></button>
+            <button class="chip" data-filter="site" role="tab" aria-selected="false">Sites <sup>3</sup></button>
+            <button class="chip" data-filter="app" role="tab" aria-selected="false">Apps com IA <sup>3</sup></button>
+            <button class="chip" data-filter="jogo" role="tab" aria-selected="false">Jogos <sup>1</sup></button>
+        </div>
 
-                <article class="panel">
-                    <div class="p-thumb"><img src="img/banner-mobile.png" alt="" loading="lazy" decoding="async"></div>
-                    <span class="p-num">03</span>
-                    <h3>Web apps responsivos</h3>
-                    <p>Aplicações que rodam no navegador do celular, tablet e desktop. Sem instalar nada, sem loja de aplicativos, sem fricção.</p>
-                    <ul><li>Acesso por QR Code</li><li>Funciona em rede local</li><li>Interface tátil</li></ul>
-                </article>
+        <div class="grid" id="grid">
 
-                <article class="panel">
-                    <div class="p-thumb"><img src="img/notificações.png" alt="" loading="lazy" decoding="async"></div>
-                    <span class="p-num">04</span>
-                    <h3>Automações</h3>
-                    <p>Integrações, disparos de e-mail, notificações e rotinas automáticas que eliminam trabalho manual e erro humano.</p>
-                    <ul><li>Notificações automáticas</li><li>Integração com e-mail</li><li>Rotinas agendadas</li></ul>
-                </article>
+            <article class="card card-wide rv" data-id="gconds" data-cat="sistema" data-color="#ff7a1a"
+                data-shot="img/projetos/gconds.webp" data-shot2="img/projetos/gconds-app.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>gconds.com.br</span></div>
+                    <img src="img/projetos/gconds.webp" alt="Site da Conds, plataforma de gestão condominial" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Sistema · SaaS</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Conds — gestão condominial</h3>
+                    <p>Plataforma completa para administradoras e síndicos: encomendas, reservas, manutenções, comunicados, documentos e projetos em um só sistema, no computador e no celular.</p>
+                    <ul class="card-more">
+                        <li>Controle de encomendas com foto, aviso automático e retirada registrada</li>
+                        <li>Manutenção predial preventiva e corretiva, com histórico</li>
+                        <li>Reservas de áreas comuns, comunicados e documentos</li>
+                        <li>Acesso separado para morador, prestador e funcionário</li>
+                        <li>Teste grátis de 7 dias direto pelo site</li>
+                    </ul>
+                    <div class="tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PWA</span></div>
+                    <div class="card-links">
+                        <a href="https://gconds.com.br/" target="_blank" rel="noopener" class="btn btn-solid btn-sm">Abrir site ↗</a>
+                        <a href="https://app.gconds.com.br/" target="_blank" rel="noopener" class="btn btn-line btn-sm">Entrar no sistema ↗</a>
+                    </div>
+                </div>
+            </article>
 
-                <article class="panel">
-                    <div class="p-thumb"><img src="img/wifi.png" alt="" loading="lazy" decoding="async"></div>
-                    <span class="p-num">05</span>
-                    <h3>Deploy &amp; hospedagem</h3>
-                    <p>Seu projeto no ar com domínio, certificado e acesso remoto. Eu cuido da parte chata da infraestrutura.</p>
-                    <ul><li>Publicação na nuvem</li><li>Domínio e HTTPS</li><li>Backups</li></ul>
-                </article>
+            <article class="card rv" data-id="ber" data-cat="sistema" data-color="#ffc21a"
+                data-shot="img/projetos/ber.webp" data-shot-m="img/projetos/ber-m.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>ber-transmissoes.vercel.app</span></div>
+                    <img src="img/projetos/ber.webp" alt="Loja online da Ber Transmissões" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Loja + sistema interno</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Ber Transmissões</h3>
+                    <p>Loja de coroas, pinhões e kits de transmissão com carrinho que fecha no WhatsApp, e por trás um sistema completo de fábrica.</p>
+                    <ul class="card-more">
+                        <li>Estoque de coroas e pinhões com custo real de fabricação</li>
+                        <li>Pedidos, caixa com "cofrinhos" e vendas do Mercado Livre a liberar</li>
+                        <li>Orçamentos em PDF com número e data travados, ordens de usinagem e corte a laser</li>
+                        <li>Etiquetas de envio e importação de planilhas</li>
+                        <li>Testado com 3.000 clientes e 8.000 pedidos simulados</li>
+                    </ul>
+                    <div class="tags"><span>React</span><span>Supabase</span><span>Loja</span></div>
+                    <div class="card-links">
+                        <a href="https://ber-transmissoes.vercel.app/" target="_blank" rel="noopener" class="btn btn-solid btn-sm">Abrir loja ↗</a>
+                    </div>
+                </div>
+            </article>
 
-                <article class="panel panel-cta">
-                    <span class="p-num">06</span>
-                    <h3>Suporte &amp; evolução</h3>
-                    <p>Software bom não termina no lançamento. Sigo junto com melhorias, ajustes e novas funcionalidades sob demanda.</p>
-                    <a href="#contato" class="btn btn-solid" data-cursor="link">Pedir orçamento <span>→</span></a>
-                </article>
-            </div>
+            <article class="card rv" data-id="unitec" data-cat="sistema" data-color="#2f8cff"
+                data-shot="img/projetos/unitec.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>Sistema Unitec · acesso restrito</span></div>
+                    <img src="img/projetos/unitec.webp" alt="Tela de entrada do Sistema Unitec" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Sistema · PWA de campo</span><span class="status"><i class="live-dot"></i>no ar · restrito</span></div>
+                    <h3>Unitec OS</h3>
+                    <p>Ordens de serviço em campo para assistência técnica de máquinas pesadas: o técnico faz tudo pelo celular, mesmo com sinal ruim.</p>
+                    <ul class="card-more">
+                        <li>Cálculo de rota e orçamento com mapa (Leaflet, OpenStreetMap e OSRM)</li>
+                        <li>Registro de ponto e assinatura digital do cliente</li>
+                        <li>Anexo de nota fiscal e relatório da OS pronto para enviar</li>
+                        <li>Mobile-first e instalável, funciona com conexão instável</li>
+                    </ul>
+                    <div class="tags"><span>React 19</span><span>Supabase</span><span>Mapas</span></div>
+                    <p class="note">Sistema interno do cliente: o acesso é só para a equipe.</p>
+                </div>
+            </article>
+
+            <article class="card card-wide rv" data-id="sicilia" data-cat="site" data-color="#4cc35a"
+                data-shot="img/projetos/sicilia.webp" data-shot-m="img/projetos/sicilia-m.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>parquesicilia.com.br</span></div>
+                    <img src="img/projetos/sicilia.webp" alt="Portal do Condomínio Parque Sicília" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Site · portal</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Portal Parque Sicília</h3>
+                    <p>Portal oficial de um condomínio em Votorantim: tudo que o morador precisa saber em um só lugar, com tour virtual 3D e até um game 3D do condomínio.</p>
+                    <ul class="card-more">
+                        <li>Regras, horários, contatos úteis e comunicados</li>
+                        <li>Documentos com busca</li>
+                        <li>Tour virtual 3D e jogo 3D do próprio condomínio</li>
+                        <li>Tema claro e escuro, animações leves e domínio próprio</li>
+                    </ul>
+                    <div class="tags"><span>WebGL</span><span>Supabase</span><span>Domínio próprio</span></div>
+                    <div class="card-links">
+                        <a href="https://parquesicilia.com.br/" target="_blank" rel="noopener" class="btn btn-solid btn-sm">Abrir portal ↗</a>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card rv" data-id="spazio" data-cat="site" data-color="#e2b45a"
+                data-shot="img/projetos/spazio.webp" data-shot-m="img/projetos/spazio-m.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>site-spazio.vercel.app</span></div>
+                    <img src="img/projetos/spazio.webp" alt="Site do condomínio Spazio Moinho Velho" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Site · condomínio</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Spazio Moinho Velho</h3>
+                    <p>Site de apresentação de um condomínio em Sorocaba, com cara de lançamento imobiliário e maquete 3D para explorar.</p>
+                    <ul class="card-more">
+                        <li>Maquete 3D navegável do condomínio</li>
+                        <li>Lazer, galeria de fotos e localização</li>
+                        <li>Clima e status da portaria em tempo real no topo</li>
+                        <li>Imagens otimizadas e cache agressivo: abre rápido no celular</li>
+                    </ul>
+                    <div class="tags"><span>3D</span><span>Vercel</span><span>Mobile</span></div>
+                    <div class="card-links">
+                        <a href="https://site-spazio.vercel.app/" target="_blank" rel="noopener" class="btn btn-solid btn-sm">Abrir site ↗</a>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card rv" data-id="excellence" data-cat="site" data-color="#e23b3b"
+                data-shot="img/projetos/excellence.webp" data-shot-m="img/projetos/excellence-m.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>excellence-3d.vercel.app</span></div>
+                    <img src="img/projetos/excellence.webp" alt="Site da Excellence Condomínios" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Site · experiência 3D</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Excellence Condomínios</h3>
+                    <p>Site de uma administradora de condomínios contado como uma experiência: rolagem em capítulos, transições de cinema e textos editáveis pelo próprio cliente.</p>
+                    <ul class="card-more">
+                        <li>Narrativa em capítulos com animações por rolagem</li>
+                        <li>Modo administrador: clica em qualquer texto e edita</li>
+                        <li>Galeria que aparece só quando tem foto</li>
+                    </ul>
+                    <div class="tags"><span>React</span><span>Framer Motion</span><span>Tailwind</span></div>
+                    <div class="card-links">
+                        <a href="https://excellence-3d.vercel.app/" target="_blank" rel="noopener" class="btn btn-solid btn-sm">Abrir site ↗</a>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card rv" data-id="leitucast" data-cat="app" data-color="#e9a93a"
+                data-shot="img/projetos/leitucast.webp" data-shot-m="img/projetos/leitucast-m.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/leitucast</span></div>
+                    <img src="img/projetos/leitucast.webp" alt="App LeituCast de leitura e audiolivros" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">App · leitura e audiolivros</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>LeituCast</h3>
+                    <p>Leia e ouça livros como num livro de verdade. A Lia, IA de leitura do app, monta uma biblioteca de clássicos gratuitos para o seu gosto.</p>
+                    <ul class="card-more">
+                        <li>Lia: busca que entende autor, personagem e tema livre, chat sobre livros e recomendações</li>
+                        <li>Narração com vozes neurais geradas no próprio aparelho, offline</li>
+                        <li>Página virando como papel, temas, fontes, marcadores e notas</li>
+                        <li>Importa EPUB, PDF (até escaneado), livros do Kindle, DOCX e mais</li>
+                        <li>Acervo livre do Project Gutenberg e Wikisource, com regra de domínio público</li>
+                    </ul>
+                    <div class="tags"><span>IA no aparelho</span><span>PWA</span><span>Supabase</span></div>
+                    <div class="card-links">
+                        <a href="/leitucast/" class="btn btn-solid btn-sm">Abrir app →</a>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card rv" data-id="treinos" data-cat="app" data-color="#2f6bff"
+                data-shot="img/projetos/treinos.webp" data-shot-m="img/projetos/treinos-m.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/treinos</span></div>
+                    <img src="img/projetos/treinos.webp" alt="App Ryke Treinos" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">App · treino com IA</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Ryke Treinos</h3>
+                    <p>App de musculação e calistenia em que uma IA local monta o treino, guia cada série e conversa sobre treino e alimentação.</p>
+                    <ul class="card-more">
+                        <li>97 exercícios, cada um com boneco animado e mapa muscular</li>
+                        <li>Coach IA: cardápios calculados para a sua meta, trocas de alimentos e ajustes no plano na hora</li>
+                        <li>Trilhas de progressão de calistenia, do básico às habilidades</li>
+                        <li>Gráficos de evolução, recordes, peso e medidas</li>
+                        <li>Funciona offline e sincroniza entre aparelhos</li>
+                    </ul>
+                    <div class="tags"><span>IA no aparelho</span><span>PWA</span><span>Supabase</span></div>
+                    <div class="card-links">
+                        <a href="/treinos/" class="btn btn-solid btn-sm">Abrir app →</a>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card rv" data-id="keeper" data-cat="app" data-color="#2a8a72"
+                data-shot="img/projetos/keeper.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/keeper</span></div>
+                    <img src="img/projetos/keeper.webp" alt="App Keeper" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">App · arquivo pessoal</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Keeper</h3>
+                    <p>Arquivo fiel de textos e gravações: guarda exatamente o que você escreveu, com backup automático e uma IA própria que ajuda a achar, sem nunca alterar uma palavra.</p>
+                    <ul class="card-more">
+                        <li>Versões automáticas, lixeira e conferência SHA-256 de cada texto</li>
+                        <li>Gravação de voz com transcrição literal no próprio aparelho (Whisper no navegador)</li>
+                        <li>Busca sem acento e por pedaço de palavra, mesmo sem internet</li>
+                        <li>Um código só: site, Android e iPhone</li>
+                        <li>LGPD de verdade: consentimento, exportar e apagar tudo</li>
+                    </ul>
+                    <div class="tags"><span>Expo</span><span>IA no aparelho</span><span>LGPD</span></div>
+                    <div class="card-links">
+                        <a href="/keeper/" class="btn btn-solid btn-sm">Abrir app →</a>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card card-wide rv" data-id="snake" data-cat="jogo" data-color="#5fd03a"
+                data-shot="img/projetos/snake.webp">
+                <div class="card-media">
+                    <div class="browser"><i></i><i></i><i></i><span>rykesistemas.com.br/snake</span></div>
+                    <img src="img/projetos/snake.webp" alt="Menu do jogo Snake 3D" loading="lazy" decoding="async" width="1200" height="750">
+                    <span class="glare" aria-hidden="true"></span>
+                </div>
+                <div class="card-body">
+                    <div class="card-top"><span class="tag-cat">Jogo · 3D</span><span class="status"><i class="live-dot"></i>no ar</span></div>
+                    <h3>Snake 3D</h3>
+                    <p>O jogo da cobrinha reinventado em 3D: mapas gigantes com rios, pontes e florestas, roda no navegador e instala no celular como app.</p>
+                    <ul class="card-more">
+                        <li>33 fases, Modo Recorde e Vale Tudo com maçãs infinitas</li>
+                        <li>Seis biomas, criaturas e cobras para escolher</li>
+                        <li>Analógico na tela, teclado ou mouse; três dificuldades</li>
+                        <li>Ajuste automático de qualidade para rodar liso até em celular simples</li>
+                        <li>Instalável (PWA) e APK para Android</li>
+                    </ul>
+                    <div class="tags"><span>Three.js</span><span>WebGL</span><span>Android</span><span>iPhone</span></div>
+                    <div class="card-links">
+                        <a href="/snake/" class="btn btn-solid btn-sm">Jogar agora →</a>
+                        <a href="/snake/Snake3D.apk" class="btn btn-line btn-sm" download>Baixar APK</a>
+                    </div>
+                </div>
+            </article>
         </div>
     </section>
 
-    <!-- ========= 02 · PROJETOS — GALERIA LATERAL ========= -->
-    <section class="works" id="projetos">
-        <div class="sec-head">
+    <!-- ================= 02 · JOGOS (3D interativo) ================= -->
+    <section class="games" id="jogos">
+        <div class="games-stage" id="snake-stage">
+            <canvas id="snake-gl" aria-label="Mini jogo 3D: mova o mouse ou o dedo para guiar a cobra até as maçãs" role="img"></canvas>
+            <div class="games-hud" aria-live="polite">
+                <span>🍎 <b id="snake-score">0</b></span>
+                <span class="hud-tip">Mova o mouse ou o dedo para guiar a cobra</span>
+            </div>
+        </div>
+        <div class="games-copy">
             <span class="sec-num">02</span>
-            <h2>Projetos</h2>
-            <p>Sistema de gestão condominial completo rodando em produção, e um jogo 3D feito do zero. Arraste para explorar.</p>
-        </div>
-
-        <div class="rail-wrap">
-            <div class="rail" id="rail" data-cursor="drag">
-                <article class="work work-game rv">
-                    <a href="/snake/" class="work-img" data-cursor="link"><img src="img/snake3d.jpg" alt="Snake 3D, jogo da cobrinha em 3D" loading="lazy" decoding="async"></a>
-                    <div class="work-meta">
-                        <span class="w-num">01</span>
-                        <h3>Snake 3D</h3>
-                        <p>Jogo da cobrinha em 3D que roda direto no navegador e instala no celular como app: fases, Vale Tudo, criaturas e controles de toque.</p>
-                        <div class="w-tags"><span>Jogo</span><span>WebGL</span><span>Android</span><span>iPhone</span></div>
-                        <div class="btn-row">
-                            <a href="/snake/" class="btn btn-solid" data-cursor="link">Jogar agora <span>→</span></a>
-                            <a href="/snake/Snake3D.apk" class="btn btn-line" download data-cursor="link">Baixar APK</a>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="work rv">
-                    <div class="work-img"><img src="img/banner-encomendas.png" alt="Sistema de Encomendas" loading="lazy" decoding="async"></div>
-                    <div class="work-meta">
-                        <span class="w-num">02</span>
-                        <h3>Sistema de Encomendas</h3>
-                        <p>Registro com foto, notificação automática por e-mail e retirada com assinatura digital.</p>
-                        <div class="w-tags"><span>Sistema web</span><span>Automação</span></div>
-                        <a href="https://demo-sistema.onrender.com/" target="_blank" rel="noopener" class="w-link" data-cursor="link">Ver demo ao vivo ↗</a>
-                    </div>
-                </article>
-
-                <article class="work rv">
-                    <div class="work-img"><img src="img/banner-manutencao.png" alt="Controle de Manutenção" loading="lazy" decoding="async"></div>
-                    <div class="work-meta">
-                        <span class="w-num">03</span>
-                        <h3>Controle de Manutenção</h3>
-                        <p>Chamados, preventivas e histórico com fotos e responsáveis, organizados em um só painel.</p>
-                        <div class="w-tags"><span>Painel</span><span>Gestão</span></div>
-                        <a href="https://rykesistema.loophole.site/" target="_blank" rel="noopener" class="w-link" data-cursor="link">Área do cliente ↗</a>
-                    </div>
-                </article>
-
-                <article class="work rv">
-                    <div class="work-img"><img src="img/paineldoservidor.png" alt="Painel do Servidor" loading="lazy" decoding="async"></div>
-                    <div class="work-meta">
-                        <span class="w-num">04</span>
-                        <h3>Painel do Servidor</h3>
-                        <p>Controle central da aplicação: usuários, permissões, backups e monitoramento em tempo real.</p>
-                        <div class="w-tags"><span>Infra</span><span>Admin</span></div>
-                    </div>
-                </article>
-
-                <article class="work rv">
-                    <div class="work-img"><img src="img/banner-mobile.png" alt="Acesso mobile" loading="lazy" decoding="async"></div>
-                    <div class="work-meta">
-                        <span class="w-num">05</span>
-                        <h3>Acesso Mobile</h3>
-                        <p>A mesma plataforma na mão do porteiro: login por QR Code, sem instalar aplicativo.</p>
-                        <div class="w-tags"><span>Responsivo</span><span>QR Code</span></div>
-                    </div>
-                </article>
-            </div>
-
-            <div class="rail-ui">
-                <div class="rail-bar"><i id="rail-progress"></i></div>
-                <div class="rail-btns">
-                    <button id="rail-prev" aria-label="Anterior" data-cursor="link">←</button>
-                    <button id="rail-next" aria-label="Próximo" data-cursor="link">→</button>
-                </div>
+            <h2 data-split>Jogos que rodam<br>no navegador.</h2>
+            <p>
+                A cobrinha aqui é uma prévia em tempo real, feita com a mesma
+                tecnologia do <strong>Snake 3D</strong>. Guie até as maçãs. O jogo completo
+                tem 33 fases, seis biomas e instala no celular.
+            </p>
+            <ul class="mini-feats">
+                <li><b>60 fps</b> com ajuste automático de qualidade</li>
+                <li><b>Toque, teclado ou mouse</b> com analógico na tela</li>
+                <li><b>Offline</b> depois da primeira vez</li>
+            </ul>
+            <div class="btn-row">
+                <a href="/snake/" class="btn btn-solid">Jogar Snake 3D →</a>
+                <a href="/snake/Snake3D.apk" class="btn btn-line" download>Baixar APK</a>
             </div>
         </div>
     </section>
 
-    <!-- ================= MANIFESTO ================= -->
-    <section class="manifesto">
-        <p class="mf-text rv">
-            Software feito às pressas custa caro depois. Eu prefiro
-            <mark>entender o problema</mark>, desenhar a solução certa e
-            entregar algo que a sua equipe <mark>realmente usa</mark> todo dia.
-        </p>
-        <div class="mf-stats">
-            <div><b data-count="100" data-suffix="%">0</b><span>Código sob medida</span></div>
-            <div><b data-count="24" data-suffix="/7">0</b><span>Sistemas no ar</span></div>
-            <div><b data-text="∞">0</b><span>Possibilidades</span></div>
-        </div>
-    </section>
-
-    <!-- ========= 03 · PROCESSO ========= -->
-    <section class="process" id="processo">
-        <div class="sec-head">
-            <span class="sec-num">03</span>
-            <h2>Processo</h2>
-        </div>
-
-        <div class="rows">
-            <div class="row">
-                <span class="r-num">01</span>
-                <h3>Conversa</h3>
-                <p>Entendo o problema, quem vai usar e o que precisa sair do papel primeiro.</p>
-                <span class="r-plus">+</span>
-            </div>
-            <div class="row">
-                <span class="r-num">02</span>
-                <h3>Escopo &amp; desenho</h3>
-                <p>Defino funcionalidades, prazo, visual e a tecnologia certa para o caso.</p>
-                <span class="r-plus">+</span>
-            </div>
-            <div class="row">
-                <span class="r-num">03</span>
-                <h3>Construção</h3>
-                <p>Desenvolvo em etapas, com entregas para você acompanhar e opinar no caminho.</p>
-                <span class="r-plus">+</span>
-            </div>
-            <div class="row">
-                <span class="r-num">04</span>
-                <h3>No ar &amp; suporte</h3>
-                <p>Publico, treino a equipe e sigo dando manutenção e evoluindo o produto.</p>
-                <span class="r-plus">+</span>
-            </div>
-        </div>
-    </section>
-
-    <!-- ========= 04 · CONDOMÍNIOS — VITRINE ANIMADA ========= -->
-    <section class="showcase" id="condominios">
-        <div class="sc-inner">
-            <div class="sc-text">
-                <span class="sec-num">04</span>
-                <h2 class="sc-title">SITE<br>INOVADOR<br>PARA<br><span class="hl">CONDOMÍNIOS</span></h2>
+    <!-- ================= 03 · IA NO APARELHO ================= -->
+    <section class="ai" id="ia">
+        <div class="ai-stage" aria-hidden="true"><canvas id="ai-gl"></canvas></div>
+        <div class="ai-inner">
+            <div class="sec-head">
+                <span class="sec-num">03</span>
+                <h2 data-split>IA própria,<br>rodando no seu aparelho.</h2>
                 <p>
-                    Uma plataforma completa que já roda em produção: encomendas,
-                    manutenção predial, acesso mobile e notificações inteligentes.
-                    O mesmo padrão de qualidade que eu levo para o seu projeto.
+                    Três apps com inteligência que não depende de API paga nem manda seus
+                    dados para fora: busca, conversa, transcreve e recomenda direto no celular
+                    ou no computador.
                 </p>
-
-                <ul class="sc-list">
-                    <li><b>Controle de Encomendas</b><span>Registro com foto, aviso automático e assinatura digital na retirada.</span></li>
-                    <li><b>Manutenção Predial</b><span>Preventivas e corretivas: elétrica, hidráulica, jardinagem e mais.</span></li>
-                    <li><b>Acesso Mobile</b><span>Porteiros registram e fotografam andando pelo condomínio.</span></li>
-                    <li><b>Notificações Smart</b><span>Rodízio de e-mails para o aviso chegar sem cair no spam.</span></li>
-                </ul>
-
-                <div class="btn-row">
-                    <a href="https://demo-sistema.onrender.com/" target="_blank" rel="noopener" class="btn btn-solid" data-cursor="link">Ver a plataforma <span>→</span></a>
-                    <a href="#contato" class="btn btn-line" data-cursor="link">Quero algo assim</a>
-                </div>
             </div>
-
-            <!-- Colunas com rolagem infinita (CSS puro, só transform) -->
-            <div class="sc-columns" aria-hidden="true">
-                <div class="sc-col">
-                    <div class="sc-strip">
-                        <img src="img/banner-potencialize.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/personalização.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/notificações.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/banner-potencialize.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/personalização.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/notificações.png" alt="" loading="lazy" decoding="async">
-                    </div>
-                </div>
-                <div class="sc-col sc-col-rev">
-                    <div class="sc-strip">
-                        <img src="img/qrcode.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/relatorios.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/wifi.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/qrcode.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/relatorios.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/wifi.png" alt="" loading="lazy" decoding="async">
-                    </div>
-                </div>
-                <div class="sc-col sc-col-3">
-                    <div class="sc-strip">
-                        <img src="img/suporte.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/banner-ajuda.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/banner-suporte.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/suporte.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/banner-ajuda.png" alt="" loading="lazy" decoding="async">
-                        <img src="img/banner-suporte.png" alt="" loading="lazy" decoding="async">
-                    </div>
-                </div>
+            <div class="ai-cards">
+                <a class="ai-card rv" href="/leitucast/">
+                    <span class="ai-name">Lia</span>
+                    <span class="ai-app">LeituCast</span>
+                    <p>Entende "um livro com piratas", acha Dom Casmurro por "capitu", tolera erro de digitação, resume até onde você leu e narra com voz neural offline.</p>
+                    <span class="ai-go">Abrir →</span>
+                </a>
+                <a class="ai-card rv" href="/treinos/">
+                    <span class="ai-name">Coach IA</span>
+                    <span class="ai-app">Ryke Treinos</span>
+                    <p>Monta a divisão da semana, calcula macros com a tabela TACO, troca exercícios a pedido ("na sexta só bíceps") e acompanha a evolução das cargas.</p>
+                    <span class="ai-go">Abrir →</span>
+                </a>
+                <a class="ai-card rv" href="/keeper/">
+                    <span class="ai-name">Keeper</span>
+                    <span class="ai-app">Keeper</span>
+                    <p>Transcreve gravações com Whisper no navegador, acha trechos, mostra o que mudou entre versões e cita literalmente, sem nunca alterar o original.</p>
+                    <span class="ai-go">Abrir →</span>
+                </a>
             </div>
         </div>
     </section>
 
-    <!-- ========= 05 · CONTATO ========= -->
+    <!-- ================= TAMBÉM CONSTRUÍ ================= -->
+    <section class="offline" aria-labelledby="offline-title">
+        <div class="sec-head">
+            <span class="sec-num">+</span>
+            <h2 id="offline-title" data-split>Também construí</h2>
+            <p>Projetos que rodam no computador do cliente ou na rede local, sem página pública.</p>
+        </div>
+        <div class="off-list">
+            <div class="off rv">
+                <span class="off-kind">Desktop · rede local</span>
+                <h3>Sistema de Encomendas</h3>
+                <p>Um PC da portaria vira servidor e os outros acessam pelo navegador: registro com foto, aviso por e-mail e retirada registrada. Instalador .exe e versão comercial personalizável.</p>
+                <div class="tags"><span>React</span><span>Node</span><span>SQLite</span></div>
+            </div>
+            <div class="off rv">
+                <span class="off-kind">Desktop · acesso remoto</span>
+                <h3>Ryke Desk</h3>
+                <p>Acesso remoto entre computadores em redes diferentes: número de 9 dígitos, senha, tela em 1080p, teclado e mouse, com conexão direta e criptografada.</p>
+                <div class="tags"><span>WebRTC</span><span>P2P</span><span>DTLS-SRTP</span></div>
+            </div>
+            <div class="off rv">
+                <span class="off-kind">Ferramenta · visão computacional</span>
+                <h3>Leitor de hidrômetros</h3>
+                <p>Lê as fotos dos hidrômetros do condomínio com IA de visão, separa os dígitos certos e entrega a planilha pronta, marcando o que precisa de revisão.</p>
+                <div class="tags"><span>Python</span><span>IA de visão</span><span>Excel</span></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= 04 · SERVIÇOS ================= -->
+    <section class="services" id="servicos">
+        <div class="sec-head">
+            <span class="sec-num">04</span>
+            <h2 data-split>O que eu faço por você</h2>
+        </div>
+        <div class="svc-grid">
+            <div class="svc rv"><span class="svc-ico">⌘</span><h3>Sistemas sob medida</h3><p>Gestão, painéis e ferramentas internas feitos em cima do seu processo, com permissões, relatórios e histórico.</p></div>
+            <div class="svc rv"><span class="svc-ico">◎</span><h3>Sites e experiências 3D</h3><p>Sites rápidos e autorais, com 3D e animação onde faz sentido. Prontos para celular e para anúncio.</p></div>
+            <div class="svc rv"><span class="svc-ico">▣</span><h3>Apps instaláveis</h3><p>Um código só para navegador, Android e iPhone. Funciona offline e sincroniza na nuvem.</p></div>
+            <div class="svc rv"><span class="svc-ico">✦</span><h3>IA aplicada</h3><p>Busca inteligente, chat, transcrição e leitura de imagens, de preferência rodando no próprio aparelho.</p></div>
+            <div class="svc rv"><span class="svc-ico">▶</span><h3>Jogos</h3><p>Jogos 3D para navegador e celular, de passatempo a ferramenta de engajamento para a sua marca.</p></div>
+            <div class="svc rv"><span class="svc-ico">↻</span><h3>No ar e evoluindo</h3><p>Publicação, domínio, HTTPS, backups e melhorias contínuas depois do lançamento.</p></div>
+        </div>
+
+        <ol class="steps">
+            <li class="rv"><em>01</em><b>Conversa</b><span>Entendo o problema e quem vai usar.</span></li>
+            <li class="rv"><em>02</em><b>Desenho</b><span>Escopo, prazo, visual e tecnologia.</span></li>
+            <li class="rv"><em>03</em><b>Construção</b><span>Entregas em etapas para você testar.</span></li>
+            <li class="rv"><em>04</em><b>No ar</b><span>Publico, treino a equipe e sigo junto.</span></li>
+        </ol>
+    </section>
+
+    <!-- ================= 05 · CONTATO ================= -->
     <section class="contact" id="contato">
         <div class="contact-left">
             <span class="sec-num">05</span>
-            <h2 class="display-md">VAMOS<br>CONSTRUIR<br>ALGO<i class="dot">.</i></h2>
-            <div class="contact-meta">
-                <a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener" data-cursor="link">(15) 98161-8716</a>
-                <a href="https://demo-sistema.onrender.com/" target="_blank" rel="noopener" data-cursor="link">Demo ao vivo ↗</a>
-            </div>
+            <h2 class="display-md" data-split>Vamos colocar<br>o seu no ar<span class="hl">.</span></h2>
+            <p>Conte a ideia em uma frase. Eu respondo no WhatsApp com os próximos passos e um orçamento sem compromisso.</p>
+            <a class="contact-wa" href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener">(15) 98161-8716 ↗</a>
         </div>
 
         <form id="formZap" class="contact-form">
-            <div class="field rv">
-                <label for="nome">01 — Seu nome</label>
-                <input type="text" id="nome" placeholder="Como te chamo?" required>
+            <div class="field">
+                <label for="nome">Seu nome</label>
+                <input type="text" id="nome" placeholder="Como te chamo?" autocomplete="name" required>
             </div>
-            <div class="field rv">
-                <label for="projeto">02 — O que você precisa</label>
-                <input type="text" id="projeto" placeholder="Site, sistema, automação..." required>
+            <div class="field">
+                <label for="projeto">O que você precisa</label>
+                <input type="text" id="projeto" placeholder="Sistema, site, app, jogo..." required>
             </div>
-            <div class="field rv">
-                <label for="empresa">03 — Empresa (opcional)</label>
-                <input type="text" id="empresa" placeholder="Nome da empresa">
+            <div class="field">
+                <label for="empresa">Empresa (opcional)</label>
+                <input type="text" id="empresa" placeholder="Nome da empresa" autocomplete="organization">
             </div>
-            <button type="submit" class="btn btn-solid btn-block" data-cursor="link">
-                Enviar no WhatsApp <span>→</span>
-            </button>
+            <button type="submit" class="btn btn-solid btn-block">Enviar no WhatsApp <span>→</span></button>
             <p class="form-note">Resposta rápida. Orçamento sem compromisso.</p>
         </form>
     </section>
 </main>
 
 <footer>
-    <div class="foot-links">
-        <div>
-            <h5>Navegação</h5>
-            <a href="#servicos">Serviços</a>
-            <a href="#projetos">Projetos</a>
-            <a href="#processo">Processo</a>
-            <a href="#condominios">Condomínios</a>
-            <a href="#contato">Contato</a>
-        </div>
-        <div>
-            <h5>Projeto</h5>
-            <a href="https://demo-sistema.onrender.com/" target="_blank" rel="noopener">Demo ao vivo</a>
-            <a href="https://rykesistema.loophole.site/" target="_blank" rel="noopener">Área do cliente</a>
-            <a href="/snake/">Snake 3D</a>
-            <a href="https://drive.google.com/drive/folders/13gBl7okbLzRqVpYtKDry7jI8V4iGio7H?usp=sharing" target="_blank" rel="noopener">Download</a>
-        </div>
-        <div>
-            <h5>Contato</h5>
-            <a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener">WhatsApp</a>
-            <a href="#contato">Orçamento</a>
-        </div>
-    </div>
-
     <div class="foot-word" aria-hidden="true">RYKE</div>
-
-    <div class="foot-legal">
-        <span>&copy; 2026 RYKE — Todos os direitos reservados.</span>
+    <div class="foot-row">
+        <span>&copy; 2026 RYKE Sistemas · Sorocaba/SP</span>
+        <nav aria-label="Rodapé">
+            <a href="/snake/">Snake 3D</a>
+            <a href="/leitucast/">LeituCast</a>
+            <a href="/treinos/">Treinos</a>
+            <a href="/keeper/">Keeper</a>
+            <a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener">WhatsApp</a>
+        </nav>
         <span>Feito à mão, linha por linha.</span>
     </div>
 </footer>
 
-<a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener" class="wa" aria-label="WhatsApp" data-cursor="link">
+<a href="https://api.whatsapp.com/send?phone=5515981618716" target="_blank" rel="noopener" class="wa" aria-label="Falar no WhatsApp">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.2-1.7-.8-2-.9-.3-.1-.5-.2-.7.1-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-1.5-.7-2.5-1.3-3.5-3-.3-.5.3-.4.7-1.4.1-.2 0-.4 0-.5 0-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.3 5.2 4.6 2.9 1.2 2.9.8 3.5.8.5 0 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.4M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2"/></svg>
 </a>
 
-<!-- ===== Bibliotecas de animação =====
-     three  → campo de partículas WebGL do fundo
-     gsap   → pin/scrub do scroll lateral, parallax, revelações
-     anime  → título, contadores, menu
-     motion → micro-interações com mola (spring)
-     Tudo com verificação: se um CDN falhar, o site continua funcionando. -->
-<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/motion@10.18.0/dist/motion.min.js"></script>
-<script src="script.js"></script>
+<!-- Detalhe do projeto -->
+<dialog class="modal" id="modal" aria-labelledby="modal-title">
+    <button class="modal-x" id="modal-x" aria-label="Fechar">×</button>
+    <div class="modal-media">
+        <div class="m-desk"><div class="browser"><i></i><i></i><i></i><span id="modal-host"></span></div><img id="modal-shot" alt=""></div>
+        <div class="m-phone" id="modal-phone"><img id="modal-shot-m" alt=""></div>
+    </div>
+    <div class="modal-body">
+        <span class="tag-cat" id="modal-cat"></span>
+        <h3 id="modal-title"></h3>
+        <p id="modal-desc"></p>
+        <ul id="modal-list"></ul>
+        <div class="tags" id="modal-tags"></div>
+        <div class="card-links" id="modal-links"></div>
+    </div>
+</dialog>
+
+<!-- Interface em js/main.js; cenas 3D (Three.js) carregam sob demanda.
+     Se o CDN do Three.js falhar, o site continua completo, só sem 3D. -->
+<script type="module" src="js/main.js?v=20261213"></script>
 </body>
 </html>
