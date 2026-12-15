@@ -7,7 +7,8 @@
    Tudo procedural: nenhum modelo baixado, só a textura da Terra.
    ========================================================= */
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { makeBloom, makeGovernor, makeNoise, canvas2d, tex, glowTexture } from './fx3d.js?v=20261219';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -20,24 +21,19 @@ export function initLaunch(canvas, { reduced, mobile }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.localClippingEnabled = true;
+    // sombras do sol (torre no foguete e no chão); no celular ficam desligadas
+    renderer.shadowMap.enabled = !lowEnd;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.3, 30000);
-
-    // reflexos do casco: um ambiente de estúdio gerado uma vez só
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    scene.environment = envTex;
-    scene.environmentIntensity = 0.35;
+    const noise = makeNoise(7);
 
     /* =================== CÉU (crepúsculo → espaço) =================== */
     const sunDir = new THREE.Vector3(-0.75, 0.16, -0.64).normalize();
     const skyU = { uAlt: { value: 0 }, uSun: { value: sunDir } };
-    const sky = new THREE.Mesh(
-        new THREE.SphereGeometry(12000, 48, 24),
-        new THREE.ShaderMaterial({
-            side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+    const skyMat = (u) => new THREE.ShaderMaterial({
+            side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
             vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
             fragmentShader: /* glsl */`
                 uniform float uAlt; uniform vec3 uSun; varying vec3 vD;
@@ -56,10 +52,32 @@ export function initLaunch(canvas, { reduced, mobile }) {
                     #include <tonemapping_fragment>
                     #include <colorspace_fragment>
                 }`,
-        })
-    );
+        });
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 48, 24), skyMat(skyU));
     sky.renderOrder = -2;
     scene.add(sky);
+
+    // reflexos do casco: o próprio céu do crepúsculo (não um estúdio), refeito só em poucas altitudes
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envU = { uAlt: { value: 0 }, uSun: { value: sunDir } };
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), skyMat(envU)));
+    // chão escuro e luzes da base no reflexo
+    const envGround = new THREE.Mesh(new THREE.CircleGeometry(95, 32), new THREE.MeshBasicMaterial({ color: 0x1a1512 }));
+    envGround.rotation.x = -Math.PI / 2; envGround.position.y = -6;
+    envScene.add(envGround);
+    let envRT = null, envAlt = -1;
+    function buildEnv(alt) {
+        envAlt = alt;
+        envU.uAlt.value = alt;
+        envGround.visible = alt < 0.5;
+        const rt = pmrem.fromScene(envScene, 0.02, 0.1, 1000);
+        scene.environment = rt.texture;
+        envRT?.dispose();
+        envRT = rt;
+    }
+    buildEnv(0);
+    scene.environmentIntensity = 0.9;
 
     // estrelas: aparecem conforme o céu escurece
     const starMat = new THREE.ShaderMaterial({
@@ -84,9 +102,15 @@ export function initLaunch(canvas, { reduced, mobile }) {
     scene.add(stars);
 
     /* =================== LUZ =================== */
-    const hemi = new THREE.HemisphereLight(0x8fa0d8, 0x2a1d18, 0.75);
+    const hemi = new THREE.HemisphereLight(0x8fa0d8, 0x2a1d18, 0.55);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffb27a, 2.6);
+    const sun = new THREE.DirectionalLight(0xffb27a, 2.8);
+    sun.castShadow = !lowEnd;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 320 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 3;
     scene.add(sun, sun.target);
     const flameLight = new THREE.PointLight(0xff8a3a, 0, 90, 1.4);
     scene.add(flameLight);
@@ -94,73 +118,119 @@ export function initLaunch(canvas, { reduced, mobile }) {
     const fog = new THREE.Fog(0x5a4050, 70, 900);
     scene.fog = fog;
 
+    const shadowy = (o, cast = true, receive = true) => { o.castShadow = cast; o.receiveShadow = receive; return o; };
+
     /* =================== SOLO, BASE E TORRE =================== */
+    // terreno: vegetação rasteira e terra, desenhado em canvas e repetido
+    const groundTex = (() => {
+        const S = lowEnd ? 256 : 512, [c, g] = canvas2d(S, S);
+        const img = g.createImageData(S, S), d = img.data;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+            const n = noise.fbm(x / S * 8, y / S * 8, 5, 8), m = noise.fbm(x / S * 3 + 9, y / S * 3, 3, 3);
+            const k = (y * S + x) * 4, grass = m > 0.5 ? 1 : 0.4;
+            d[k] = (34 + n * 40) * (1.2 - grass * 0.3); d[k + 1] = (32 + n * 38) * (0.9 + grass * 0.15); d[k + 2] = (22 + n * 22); d[k + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        return tex(c, { srgb: true, repeat: [260, 260] });
+    })();
     const ground = new THREE.Mesh(
         new THREE.CircleGeometry(2600, 64),
-        new THREE.MeshStandardMaterial({ color: 0x15161b, roughness: 1, transparent: true })
+        new THREE.MeshStandardMaterial({ map: groundTex, color: 0x8a8278, roughness: 1, transparent: true })
     );
     ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = !lowEnd;
     scene.add(ground);
 
-    // concreto da plataforma, com marcações e a vala de chamas (textura desenhada em canvas)
+    // pátio de concreto: placas com juntas, manchas, queimado no centro e a vala de chamas
+    const APRON = 46;
     const padTex = (() => {
-        const c = document.createElement('canvas'); c.width = c.height = 512;
-        const g = c.getContext('2d');
-        g.fillStyle = '#6d6a66'; g.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 2600; i++) {
-            const v = 90 + Math.random() * 40 | 0;
-            g.fillStyle = `rgba(${v},${v - 3},${v - 6},${Math.random() * 0.25})`;
-            g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 3, 1 + Math.random() * 3);
+        const S = lowEnd ? 1024 : 2048, [c, g] = canvas2d(S, S), k = S / APRON;   // px por metro
+        const img = g.createImageData(S / 4, S / 4), d = img.data;
+        for (let y = 0; y < S / 4; y++) for (let x = 0; x < S / 4; x++) {
+            const n = noise.fbm(x / 40, y / 40, 5) * 0.7 + noise.value(x * 0.9, y * 0.9) * 0.3;
+            const v = 118 + n * 60, i = (y * S / 4 + x) * 4;
+            d[i] = v; d[i + 1] = v - 3; d[i + 2] = v - 8; d[i + 3] = 255;
         }
-        g.strokeStyle = 'rgba(40,38,36,.55)'; g.lineWidth = 2;
-        for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
-        // fuligem em volta da vala
-        const r = g.createRadialGradient(256, 256, 20, 256, 256, 230);
-        r.addColorStop(0, 'rgba(20,18,16,.85)'); r.addColorStop(0.5, 'rgba(25,22,20,.35)'); r.addColorStop(1, 'rgba(25,22,20,0)');
-        g.fillStyle = r; g.fillRect(0, 0, 512, 512);
-        g.fillStyle = '#0b0a09'; g.fillRect(80, 226, 352, 60);              // vala
-        g.strokeStyle = '#e8a33a'; g.lineWidth = 6; g.setLineDash([22, 16]);
-        g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.stroke();
-        const t = new THREE.CanvasTexture(c);
-        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-        return t;
+        const [sc, sg] = canvas2d(S / 4, S / 4); sg.putImageData(img, 0, 0);
+        g.imageSmoothingEnabled = true; g.drawImage(sc, 0, 0, S, S);
+        // manchas de óleo e água
+        for (let i = 0; i < 60; i++) {
+            const x = noise.rnd() * S, y = noise.rnd() * S, r = (0.5 + noise.rnd() * 2.5) * k;
+            const gr = g.createRadialGradient(x, y, 0, x, y, r);
+            gr.addColorStop(0, `rgba(30,26,22,${0.12 + noise.rnd() * 0.2})`); gr.addColorStop(1, 'rgba(30,26,22,0)');
+            g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        // juntas de dilatação a cada 6 m
+        g.strokeStyle = 'rgba(28,26,24,.7)'; g.lineWidth = Math.max(2, k * 0.05);
+        for (let m = 0; m <= APRON; m += 6) { const p = m * k; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, S); g.stroke(); g.beginPath(); g.moveTo(0, p); g.lineTo(S, p); g.stroke(); }
+        // queimado/fuligem em volta da mesa, mais forte para o lado da vala
+        const cx = S / 2, cy = S / 2;
+        let r = g.createRadialGradient(cx, cy, 2 * k, cx, cy, 15 * k);
+        r.addColorStop(0, 'rgba(14,12,10,.92)'); r.addColorStop(0.45, 'rgba(22,19,16,.5)'); r.addColorStop(1, 'rgba(22,19,16,0)');
+        g.fillStyle = r; g.fillRect(0, 0, S, S);
+        r = g.createLinearGradient(0, cy, 0, cy - 20 * k);
+        r.addColorStop(0, 'rgba(12,10,9,.8)'); r.addColorStop(1, 'rgba(12,10,9,0)');
+        g.fillStyle = r; g.fillRect(cx - 3.5 * k, cy - 20 * k, 7 * k, 20 * k);
+        // vala de chamas (para o fundo da cena, longe da câmera) com bordas de aço
+        g.fillStyle = '#060505'; g.fillRect(cx - 2.2 * k, cy - 21 * k, 4.4 * k, 18.5 * k);
+        g.fillStyle = '#3d3a37'; g.fillRect(cx - 2.45 * k, cy - 21 * k, 0.25 * k, 18.5 * k); g.fillRect(cx + 2.2 * k, cy - 21 * k, 0.25 * k, 18.5 * k);
+        // faixas de segurança amarelas, gastas
+        g.globalAlpha = 0.55; g.fillStyle = '#d8a02a';
+        for (let m = -20; m < 20; m += 1.2) { g.fillRect(cx - 2.9 * k, cy + m * k - 21 * k + 20 * k, 0.12 * k, 0.6 * k); }
+        g.globalAlpha = 1;
+        // marcas de pneu
+        g.strokeStyle = 'rgba(20,18,16,.18)'; g.lineWidth = 0.25 * k;
+        for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(cx + (9 + i * 0.5) * k, S); g.bezierCurveTo(cx + 9 * k, cy + 8 * k, cx + 14 * k, cy, S, cy - 2 * k); g.stroke(); }
+        return tex(c, { srgb: true, aniso: 8 });
     })();
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.92 }));
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(APRON, APRON), new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.9 }));
     pad.rotation.x = -Math.PI / 2; pad.position.y = 0.02;
+    pad.receiveShadow = !lowEnd;
     scene.add(pad);
 
-    const metal = new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.55, metalness: 0.65 });
-    const metalHi = new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.5, metalness: 0.5 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x70747b, roughness: 0.55, metalness: 0.6 });
+    const steelDark = new THREE.MeshStandardMaterial({ color: 0x2b2d32, roughness: 0.5, metalness: 0.7 });
+    const paintWhite = new THREE.MeshStandardMaterial({ color: 0xdcdad4, roughness: 0.6 });
+    const metal = steelDark;
 
-    // mesa de lançamento
+    // mesa de lançamento: anel, pilares, garras de fixação e defletor
     const mount = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 10, 40), metal);
+    const ring = shadowy(new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.2, 12, 48), steelDark));
     ring.rotation.x = Math.PI / 2; ring.position.y = 1.35;
     mount.add(ring);
     for (let i = 0; i < 4; i++) {
         const a = i * Math.PI / 2 + Math.PI / 4;
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.4, 0.4), metal);
-        leg.position.set(Math.cos(a) * 1.55, 0.7, Math.sin(a) * 1.55);
+        const leg = shadowy(new THREE.Mesh(new RoundedBoxGeometry(0.5, 1.4, 0.5, 2, 0.06), steelDark));
+        leg.position.set(Math.cos(a) * 1.6, 0.7, Math.sin(a) * 1.6);
         mount.add(leg);
+        const clamp = shadowy(new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.5, 0.3, 2, 0.04), steel));
+        const b = a + Math.PI / 4;
+        clamp.position.set(Math.cos(b) * 1.05, 1.6, Math.sin(b) * 1.05); clamp.rotation.y = -b;
+        mount.add(clamp);
     }
+    const deflector = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 0.5, 32), steelDark), false, true);
+    deflector.position.y = 0.25;
+    mount.add(deflector);
     scene.add(mount);
 
-    // torre treliçada (uma malha instanciada com todas as barras)
+    // torre treliçada: pilares, travessas e diagonais em X, plataformas, tubulações
     const TOWER_X = -3.9, TOWER_H = 19, TW = 1.1;
     const tower = (() => {
         const bars = [];
         const v = (x, y, z) => new THREE.Vector3(TOWER_X + x, y, z);
         const corners = [[-TW, -TW], [TW, -TW], [TW, TW], [-TW, TW]];
-        for (const [x, z] of corners) bars.push([v(x, 0, z), v(x, TOWER_H, z), 0.16]);
-        for (let y = 0; y < TOWER_H - 0.1; y += 1.6) {
+        for (const [x, z] of corners) bars.push([v(x, 0, z), v(x, TOWER_H, z), 0.14]);
+        const STEP = 1.6;
+        for (let y = 0; y < TOWER_H - 0.1; y += STEP) {
             for (let k = 0; k < 4; k++) {
                 const [x1, z1] = corners[k], [x2, z2] = corners[(k + 1) % 4];
-                bars.push([v(x1, y + 1.6, z1), v(x2, y + 1.6, z2), 0.09]);
-                bars.push([v(x1, y, z1), v(x2, y + 1.6, z2), 0.06]);
+                bars.push([v(x1, y + STEP, z1), v(x2, y + STEP, z2), 0.07]);
+                bars.push([v(x1, y, z1), v(x2, y + STEP, z2), 0.045]);
+                bars.push([v(x2, y, z2), v(x1, y + STEP, z1), 0.045]);
             }
         }
-        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), metal, bars.length);
-        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), mid = new THREE.Vector3(), dir = new THREE.Vector3();
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, bars.length);
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), mid = new THREE.Vector3(), dir = new THREE.Vector3(), col = new THREE.Color();
         bars.forEach(([a, b, w], i) => {
             mid.addVectors(a, b).multiplyScalar(0.5);
             dir.subVectors(b, a);
@@ -168,55 +238,99 @@ export function initLaunch(canvas, { reduced, mobile }) {
             s.set(w, dir.length(), w);
             m.compose(mid, q, s);
             mesh.setMatrixAt(i, m);
+            // tinta com variação: peças trocadas, sujeira, ferrugem
+            const r = noise.rnd();
+            mesh.setColorAt(i, col.setRGB(0.9 + r * 0.25, 0.9 + r * 0.22, 0.9 + r * 0.18).multiplyScalar(w > 0.1 ? 0.75 : 1));
         });
-        return mesh;
+        return shadowy(mesh);
     })();
     scene.add(tower);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 5, 6), metal);
+    // plataformas de trabalho e tubulações
+    for (let y = 3.2; y < TOWER_H; y += 3.2) {
+        const plat = shadowy(new THREE.Mesh(new THREE.BoxGeometry(TW * 2 + 0.5, 0.08, TW * 2 + 0.5), steelDark));
+        plat.position.set(TOWER_X, y, 0);
+        scene.add(plat);
+        const rail = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, TW * 2 + 0.5), new THREE.MeshStandardMaterial({ color: 0xd8a02a, roughness: 0.6 })));
+        rail.position.set(TOWER_X + TW + 0.25, y + 0.55, 0);
+        scene.add(rail);
+    }
+    [[0.06, 0xd9d6cf, 0.25], [0.05, 0xc9a23a, 0.42], [0.07, 0x8a8f96, 0.58]].forEach(([r, c, z]) => {
+        const pipe = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(r, r, TOWER_H, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.4 })));
+        pipe.position.set(TOWER_X + TW + 0.12, TOWER_H / 2, -TW + z);
+        scene.add(pipe);
+    });
+    const mast = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 5, 6), steel));
     mast.position.set(TOWER_X, TOWER_H + 2.5, 0);
     scene.add(mast);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
-    beacon.position.set(TOWER_X, TOWER_H + 5.05, 0);
-    scene.add(beacon);
+    const beaconMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.5, 0.3) });
+    const beacons = [TOWER_H + 5.05, TOWER_H + 0.1, TOWER_H * 0.55].map(y => {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), beaconMat);
+        b.position.set(TOWER_X + (y > TOWER_H + 1 ? 0 : TW), y, y > TOWER_H + 1 ? 0 : TW);
+        scene.add(b);
+        return b;
+    });
+    const beacon = { set visible(v) { beacons.forEach(b => { b.visible = v; }); } };
 
-    // braços de acesso: giram para longe na ignição
+    // braços de acesso em treliça; o de cima termina na "sala branca" da tripulação. Giram na ignição.
+    function trussArm(len, h, w, withRoom) {
+        const g = new THREE.Group();
+        const add = (geo, mat, x, y, z, rz = 0) => { const m = shadowy(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); };
+        for (const y of [-h / 2, h / 2]) for (const z of [-w / 2, w / 2]) add(new THREE.BoxGeometry(len, 0.06, 0.06), steel, len / 2, y, z);
+        const n = Math.round(len / 0.45);
+        for (let i = 0; i <= n; i++) {
+            const x = (i / n) * len;
+            for (const z of [-w / 2, w / 2]) add(new THREE.BoxGeometry(0.04, h, 0.04), steel, x, 0, z);
+            if (i < n) for (const z of [-w / 2, w / 2]) add(new THREE.BoxGeometry(Math.hypot(len / n, h), 0.03, 0.03), steel, x + len / n / 2, 0, z, (i % 2 ? 1 : -1) * Math.atan2(h, len / n));
+        }
+        add(new THREE.BoxGeometry(len, 0.05, w), steelDark, len / 2, -h / 2, 0);   // piso
+        if (withRoom) {
+            add(new RoundedBoxGeometry(0.85, h * 1.15, w * 1.25, 2, 0.05), paintWhite, len - 0.3, 0.04, 0);
+            add(new THREE.BoxGeometry(0.02, h * 0.5, w * 0.55), new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.15, metalness: 0.6 }), len - 0.72, 0.1, 0);
+        } else {
+            // mangueiras do umbilical
+            for (const z of [-0.12, 0.12]) {
+                const hose = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 8), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.8 })));
+                hose.rotation.z = Math.PI / 2; hose.position.set(len / 2, -h / 2 - 0.08, z); g.add(hose);
+            }
+        }
+        return g;
+    }
     const arms = [12.6, 7.2].map((y, i) => {
         const pivot = new THREE.Group();
         pivot.position.set(TOWER_X + TW, y, 0);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.7), i ? metal : metalHi);
-        arm.position.x = 1.0;
-        pivot.add(arm);
+        pivot.add(trussArm(i ? 1.85 : 2.0, 0.55, 0.65, i === 0));
         scene.add(pivot);
         return pivot;
     });
 
-    // postes de luz com fachos
-    const glowTex = (() => {
-        const c = document.createElement('canvas'); c.width = c.height = 128;
-        const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-        r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-    })();
+    // postes de luz: cruzeta com refletores; fachos até o foguete
+    const glowTex = glowTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]);
     const beamMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
         uniforms: { uA: { value: 1 } },
         vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = uv.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `uniform float uA; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(abs(dot(vN, vV)), 2.); gl_FragColor = vec4(vec3(1.,.86,.62) * f * vY * vY * .16 * uA, 1.); }`,
+        fragmentShader: `uniform float uA; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(abs(dot(vN, vV)), 2.); gl_FragColor = vec4(vec3(1.,.86,.62) * f * vY * vY * .12 * uA, 1.); }`,
     });
+    const lampLit = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.3, 3.2) });
     const lamps = [[14, 9], [-12, 13], [10, -14]].map(([x, z]) => {
         const g = new THREE.Group();
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 9, 6), metal);
+        const pole = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 9, 8), steel));
         pole.position.y = 4.5; g.add(pole);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff1d8 }));
-        head.position.y = 9; g.add(head);
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-        glow.scale.setScalar(4); glow.position.y = 9; g.add(glow);
+        const bar = shadowy(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.08), steel));
+        bar.position.y = 9; g.add(bar);
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+            const h = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.2), steelDark));
+            h.position.set(-0.5 + i * 0.5, 9.25 + j * 0.34, 0.05); h.rotation.x = -0.35; g.add(h);
+            const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.22), lampLit);
+            lens.position.set(-0.5 + i * 0.5, 9.25 + j * 0.34 - 0.035, 0.155); lens.rotation.x = -0.35; g.add(lens);
+        }
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
+        glow.scale.setScalar(3.2); glow.position.set(0, 9.4, 0.3); g.add(glow);
         // facho: cone do poste até o foguete
         const to = new THREE.Vector3(-x, 6 - 9, -z), len = to.length();
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 0.25, len, 24, 1, true), beamMat);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 0.45, len, 24, 1, true), beamMat);
         beam.geometry.translate(0, -len / 2, 0);
-        beam.position.y = 9;
+        beam.position.y = 9.4;
         beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.normalize());
         g.add(beam);
         g.position.set(x, 0, z);
@@ -224,6 +338,10 @@ export function initLaunch(canvas, { reduced, mobile }) {
         scene.add(g);
         return g;
     });
+    // os refletores iluminam o foguete de verdade (luz direcional suave vinda dos postes)
+    const floodKey = new THREE.SpotLight(0xffe2b8, lowEnd ? 0 : 260, 60, 0.5, 0.6, 1.6);
+    floodKey.position.set(14, 9.4, 9); floodKey.target.position.set(0, 7, 0);
+    scene.add(floodKey, floodKey.target);
 
     // luzinhas da cidade ao longe
     {
@@ -246,88 +364,225 @@ export function initLaunch(canvas, { reduced, mobile }) {
     const buildPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
     const blueprintPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-    // pintura do 1º estágio: branco com faixa laranja, letreiro e fuligem embaixo
-    const hullTex = (() => {
-        const c = document.createElement('canvas'); c.width = 1024; c.height = 2048;
-        const g = c.getContext('2d');
-        g.fillStyle = '#eeece8'; g.fillRect(0, 0, 1024, 2048);
-        g.strokeStyle = 'rgba(120,118,115,.35)'; g.lineWidth = 3;
-        for (let y = 120; y < 2048; y += 260) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
-        for (let x = 0; x < 1024; x += 256) { g.beginPath(); g.moveTo(x + 40, 0); g.lineTo(x + 40, 2048); g.stroke(); }
-        // fuligem que sobe da base
-        const soot = g.createLinearGradient(0, 2048, 0, 1500);
-        soot.addColorStop(0, 'rgba(40,34,30,.75)'); soot.addColorStop(1, 'rgba(40,34,30,0)');
-        g.fillStyle = soot; g.fillRect(0, 1500, 1024, 548);
-        g.fillStyle = '#ff5b1f'; g.fillRect(0, 140, 1024, 70);
-        g.fillStyle = '#16161a'; g.fillRect(0, 230, 1024, 22);
-        // letreiro na vertical
-        const family = document.fonts?.check?.('800 10px Unbounded') ? 'Unbounded' : 'Arial Black, sans-serif';
-        g.save();
-        g.translate(70, 1300); g.rotate(-Math.PI / 2);   // de frente para a câmera
-        g.fillStyle = '#121216'; g.font = `800 190px ${family}`; g.textBaseline = 'middle';
-        g.fillText('RYKE', 0, 0);
-        g.fillStyle = '#ff5b1f'; g.font = `700 58px ${family}`;
-        g.fillText('SISTEMAS', 8, 128);
-        g.restore();
-        // bandeirinha de missão
-        g.fillStyle = '#ff5b1f'; g.fillRect(330, 520, 90, 56); g.fillStyle = '#16161a'; g.fillRect(330, 576, 90, 12);
-        const t = new THREE.CanvasTexture(c);
-        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-        return t;
-    })();
+    // Casco pintado: cor, relevo (juntas de anéis, rebites, reforços internos) e rugosidade, tudo em canvas.
+    // Coordenadas de desenho sempre em 1024 × 2048; a resolução real cai no celular.
+    function hullMaps({ text, frost, soot, rings = 260 }) {
+        const Wt = lowEnd ? 512 : 1024, k = Wt / 1024;
+        const mk = () => { const [c, g] = canvas2d(Wt, Wt * 2); g.scale(k, k); return [c, g]; };
+        const [c, g] = mk(), [hc, hg] = mk(), [rc, rg] = mk();
+        g.fillStyle = '#ebeae6'; g.fillRect(0, 0, 1024, 2048);
+        hg.fillStyle = '#808080'; hg.fillRect(0, 0, 1024, 2048);
+        rg.fillStyle = 'rgb(0,100,0)'; rg.fillRect(0, 0, 1024, 2048);
+        // variação de tom em grande escala (pintura nunca é uniforme)
+        {
+            const [nc, ng] = canvas2d(64, 128), im = ng.createImageData(64, 128);
+            for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+                const v = 225 + noise.fbm(x / 9, y / 9, 4, 64 / 9) * 30, i = (y * 64 + x) * 4;
+                im.data[i] = v; im.data[i + 1] = v; im.data[i + 2] = v - 4; im.data[i + 3] = 255;
+            }
+            ng.putImageData(im, 0, 0);
+            g.globalCompositeOperation = 'multiply'; g.drawImage(nc, 0, 0, 1024, 2048); g.globalCompositeOperation = 'source-over';
+        }
+        // reforços verticais internos (aparecem só no relevo, de leve)
+        hg.fillStyle = '#868686';
+        for (let x = 0; x < 1024; x += 32) hg.fillRect(x, 0, 2, 2048);
+        // juntas dos anéis + fileiras de rebites
+        for (let y = rings * 0.45; y < 2048; y += rings) {
+            g.fillStyle = 'rgba(105,103,99,.55)'; g.fillRect(0, y - 1.5, 1024, 3);
+            g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, y + 1.5, 1024, 1);
+            hg.fillStyle = '#4a4a4a'; hg.fillRect(0, y - 2, 1024, 4);
+            for (const dy of [-9, 9]) for (let x = 3; x < 1024; x += 14) {
+                hg.fillStyle = '#b8b8b8'; hg.beginPath(); hg.arc(x, y + dy, 1.8, 0, 6.3); hg.fill();
+                g.fillStyle = 'rgba(160,158,152,.5)'; g.beginPath(); g.arc(x, y + dy, 1.4, 0, 6.3); g.fill();
+            }
+        }
+        // soldas verticais
+        for (const x of [300, 812]) { g.fillStyle = 'rgba(120,118,112,.28)'; g.fillRect(x, 0, 2, 2048); hg.fillStyle = '#6a6a6a'; hg.fillRect(x - 1, 0, 4, 2048); }
+        // gelo do oxigênio líquido: faixa áspera e mais branca
+        if (frost) {
+            const [y0, y1] = frost;
+            const [fc, fg] = canvas2d(128, 96), im = fg.createImageData(128, 96);
+            for (let y = 0; y < 96; y++) for (let x = 0; x < 128; x++) {
+                const n = noise.fbm(x / 7, y / 7 + 30, 5, 128 / 7);
+                const edge = Math.min(1, y / 12, (95 - y) / 12);
+                const a = Math.max(0, (n - 0.42) * 2.4) * edge, i = (y * 128 + x) * 4;
+                im.data[i] = 255; im.data[i + 1] = 255; im.data[i + 2] = 255; im.data[i + 3] = a * 255;
+            }
+            fg.putImageData(im, 0, 0);
+            g.globalAlpha = 0.55; g.drawImage(fc, 0, y0, 1024, y1 - y0); g.globalAlpha = 1;
+            hg.globalAlpha = 0.7; hg.drawImage(fc, 0, y0, 1024, y1 - y0); hg.globalAlpha = 1;
+            rg.globalAlpha = 0.9; rg.fillStyle = 'rgb(0,215,0)';
+            rg.globalCompositeOperation = 'source-over';
+            const [rc2, rg2] = canvas2d(128, 96); rg2.drawImage(fc, 0, 0); rg2.globalCompositeOperation = 'source-in'; rg2.fillStyle = 'rgb(0,215,0)'; rg2.fillRect(0, 0, 128, 96);
+            rg.drawImage(rc2, 0, y0, 1024, y1 - y0); rg.globalAlpha = 1;
+            for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + noise.rnd() * 0.4})`; g.fillRect(noise.rnd() * 1024, y0 + noise.rnd() * (y1 - y0), 1.5, 1.5); }
+        }
+        // fuligem: escurece de baixo para cima, em escorridos verticais
+        if (soot) {
+            const gr = g.createLinearGradient(0, 2048, 0, 1450);
+            gr.addColorStop(0, 'rgba(38,32,28,.82)'); gr.addColorStop(0.5, 'rgba(48,40,34,.3)'); gr.addColorStop(1, 'rgba(48,40,34,0)');
+            g.fillStyle = gr; g.fillRect(0, 1450, 1024, 600);
+            for (let i = 0; i < 420; i++) {
+                const x = noise.rnd() * 1024, len = 80 + Math.pow(noise.rnd(), 1.5) * 700, w = 2 + noise.rnd() * 12;
+                const s = g.createLinearGradient(0, 2048, 0, 2048 - len);
+                s.addColorStop(0, `rgba(30,25,22,${0.12 + noise.rnd() * 0.25})`); s.addColorStop(1, 'rgba(30,25,22,0)');
+                g.fillStyle = s; g.fillRect(x, 2048 - len, w, len);
+            }
+            const rr = rg.createLinearGradient(0, 2048, 0, 1500);
+            rr.addColorStop(0, 'rgb(0,190,0)'); rr.addColorStop(1, 'rgba(0,100,0,0)');
+            rg.fillStyle = rr; rg.fillRect(0, 1500, 1024, 548);
+        }
+        if (text) text(g, hg);
+        return {
+            map: tex(c, { srgb: true, aniso: 8 }),
+            bumpMap: tex(hc, { aniso: 8 }),
+            roughnessMap: tex(rc, { aniso: 4 }),
+        };
+    }
+    const family = document.fonts?.check?.('800 10px Unbounded') ? 'Unbounded' : 'Arial Black, sans-serif';
+    const stencil = (g, s, x, y, size, color = '#1c1c20', rot = 0) => {
+        g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = color; g.font = `700 ${size}px 'JetBrains Mono', monospace`; g.fillText(s, 0, 0); g.restore();
+    };
+    const stage1Maps = hullMaps({
+        frost: [250, 880], soot: true,
+        text(g) {
+            g.fillStyle = '#ff5b1f'; g.fillRect(0, 140, 1024, 70);
+            g.fillStyle = '#16161a'; g.fillRect(0, 230, 1024, 22);
+            // letreiro na vertical, de frente para a câmera
+            g.save();
+            g.translate(70, 1300); g.rotate(-Math.PI / 2);
+            g.fillStyle = '#121216'; g.font = `800 190px ${family}`; g.textBaseline = 'middle';
+            g.fillText('RYKE', 0, 0);
+            g.fillStyle = '#ff5b1f'; g.font = `700 58px ${family}`;
+            g.fillText('SISTEMAS', 8, 128);
+            g.restore();
+            // bandeirinha de missão e marcações técnicas
+            g.fillStyle = '#ff5b1f'; g.fillRect(330, 520, 90, 56); g.fillStyle = '#16161a'; g.fillRect(330, 576, 90, 12);
+            stencil(g, 'LOX', 450, 330, 26); stencil(g, 'RP-1', 450, 1240, 26);
+            stencil(g, 'RYKE-1  S/N 0042', 600, 300, 20, '#55555c');
+            stencil(g, 'NO STEP', 180, 1920, 22, '#2b2b30');
+            stencil(g, 'DANGER  PRESSURIZED', 640, 1700, 18, '#b0301a');
+        },
+    });
+    const upperMaps = hullMaps({
+        rings: 300,
+        text(g) {
+            // costura vertical da coifa (as duas metades)
+            g.fillStyle = 'rgba(90,88,84,.55)'; g.fillRect(250, 0, 3, 2048); g.fillRect(762, 0, 3, 2048);
+            stencil(g, 'RYKE', 120, 1500, 40, '#232327');
+        },
+    });
 
     const paint = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.05, clippingPlanes: [buildPlane], ...opts });
-    const hullMat = paint({ map: hullTex });
-    const whiteMat = paint({ color: 0xeeece8 });
-    const darkMat = paint({ color: 0x18181c, roughness: 0.6 });
+    const hullMat = paint({ ...stage1Maps, roughness: 1, bumpScale: 1.4 });
+    const upperMat = paint({ ...upperMaps, roughness: 1, bumpScale: 1.2 });
+    const whiteMat = paint({ color: 0xeceae5, roughness: 0.42 });
     const orangeMat = paint({ color: 0xff5b1f, roughness: 0.45 });
-    const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x3a3533, roughness: 0.35, metalness: 0.85, emissive: 0xff5a10, emissiveIntensity: 0, clippingPlanes: [buildPlane], side: THREE.DoubleSide });
+
+    // fibra de carbono (interestágio, pernas) e escudo térmico da base
+    const carbon = (() => {
+        const [c, g] = canvas2d(128, 128), [hc, hg] = canvas2d(128, 128);
+        for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 8) {
+            const odd = ((x + y) / 8) % 2;
+            const gr = g.createLinearGradient(x, y, x + (odd ? 8 : 0), y + (odd ? 0 : 8));
+            gr.addColorStop(0, '#141518'); gr.addColorStop(0.5, '#2a2c31'); gr.addColorStop(1, '#141518');
+            g.fillStyle = gr; g.fillRect(x, y, 8, 8);
+            hg.fillStyle = odd ? '#8a8a8a' : '#767676'; hg.fillRect(x, y, 8, 8);
+        }
+        return { map: tex(c, { srgb: true, repeat: [10, 2] }), bumpMap: tex(hc, { repeat: [10, 2] }) };
+    })();
+    const carbonMat = paint({ ...carbon, roughness: 0.42, metalness: 0.2, bumpScale: 0.6 });
+    const legMat = paint({ map: carbon.map.clone(), roughness: 0.45, metalness: 0.2 });
+    legMat.map.repeat.set(1, 6); legMat.map.needsUpdate = true;
+    const darkMat = paint({ color: 0x1b1b1f, roughness: 0.7 });
+    const shieldMat = (() => {
+        const [c, g] = canvas2d(256, 256);
+        g.fillStyle = '#1d1c1b'; g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 900; i++) { const v = 20 + noise.rnd() * 40 | 0; g.fillStyle = `rgba(${v},${v - 2},${v - 4},.6)`; g.fillRect(noise.rnd() * 256, noise.rnd() * 256, 3, 3); }
+        g.strokeStyle = 'rgba(70,66,60,.6)'; g.lineWidth = 2;
+        for (let i = 0; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+        return paint({ map: tex(c, { srgb: true }), roughness: 0.9, side: THREE.DoubleSide });
+    })();
+    // bocais: aço escurecido na garganta, azulado no meio, bronze na saída (marcas de calor)
+    const nozzleTex = (() => {
+        const [c, g] = canvas2d(32, 256);
+        const gr = g.createLinearGradient(0, 256, 0, 0);
+        gr.addColorStop(0, '#3e3b3a'); gr.addColorStop(0.35, '#4f4a5c'); gr.addColorStop(0.6, '#6a5a52'); gr.addColorStop(1, '#9a7448');
+        g.fillStyle = gr; g.fillRect(0, 0, 32, 256);
+        for (let y = 0; y < 256; y += 6) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, 32, 1); }   // tubos de refrigeração
+        return tex(c, { srgb: true });
+    })();
+    const nozzleMat = new THREE.MeshStandardMaterial({ map: nozzleTex, roughness: 0.32, metalness: 0.9, emissive: 0xff5a10, emissiveIntensity: 0, clippingPlanes: [buildPlane], side: THREE.DoubleSide });
 
     const R = 0.9;
     const parts = [];   // [geometria detalhada, material, geometria simples para a planta]
-    const S = lowEnd ? 40 : 64;
+    const S = lowEnd ? 48 : 96;
     // saia do motor
     const skirtPts = [[0.62, 0.25], [1.0, 0.32], [0.97, 0.62], [R, 0.86]].map(([r, y]) => new THREE.Vector2(r, y));
-    parts.push([new THREE.LatheGeometry(skirtPts, S), darkMat, new THREE.LatheGeometry(skirtPts, 16)]);
+    parts.push([new THREE.LatheGeometry(skirtPts, S), shieldMat, new THREE.LatheGeometry(skirtPts, 16)]);
     // 1º estágio
     const st1 = new THREE.CylinderGeometry(R, R, 7.6, S, 1, true); st1.translate(0, 0.86 + 3.8, 0);
     parts.push([st1, hullMat, (() => { const g = new THREE.CylinderGeometry(R, R, 7.6, 16, 6, true); g.translate(0, 4.66, 0); return g; })()]);
     // interestágio
     const inter = new THREE.CylinderGeometry(R + 0.01, R + 0.01, 0.75, S, 1, true); inter.translate(0, 8.46 + 0.375, 0);
-    parts.push([inter, darkMat, null]);
+    parts.push([inter, carbonMat, null]);
     // 2º estágio
     const st2 = new THREE.CylinderGeometry(R, R, 2.3, S, 1, true); st2.translate(0, 9.21 + 1.15, 0);
-    parts.push([st2, whiteMat, (() => { const g = new THREE.CylinderGeometry(R, R, 2.3, 16, 2, true); g.translate(0, 10.36, 0); return g; })()]);
+    parts.push([st2, upperMat, (() => { const g = new THREE.CylinderGeometry(R, R, 2.3, 16, 2, true); g.translate(0, 10.36, 0); return g; })()]);
     const band = new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.16, S, 1, true); band.translate(0, 11.42, 0);
     parts.push([band, orangeMat, null]);
     // coifa ogival
     const ogive = [];
-    for (let i = 0; i <= 16; i++) { const t = i / 16; ogive.push(new THREE.Vector2(R * Math.pow(Math.max(0, 1 - t * t), 0.55), 11.5 + t * 3.1)); }
-    parts.push([new THREE.LatheGeometry(ogive, S), whiteMat, new THREE.LatheGeometry(ogive.filter((_, i) => i % 2 === 0), 16)]);
+    for (let i = 0; i <= 24; i++) { const t = i / 24; ogive.push(new THREE.Vector2(R * Math.pow(Math.max(0, 1 - t * t), 0.55), 11.5 + t * 3.1)); }
+    parts.push([new THREE.LatheGeometry(ogive, S), upperMat, new THREE.LatheGeometry(ogive.filter((_, i) => i % 3 === 0), 16)]);
 
-    for (const [g, m] of parts) rocket.add(new THREE.Mesh(g, m));
+    const rmesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = !lowEnd; rocket.add(o); return o; };
+    for (const [g, m] of parts) rmesh(g, m);
 
-    // aletas de grade no topo do 1º estágio e pernas de pouso recolhidas
+    // calha de cabos ao longo dos estágios
+    for (const [h, y] of [[7.3, 4.75], [2.1, 10.3]]) {
+        const a = 1.25;
+        const rw = rmesh(new RoundedBoxGeometry(0.13, h, 0.09, 2, 0.03), whiteMat);
+        rw.position.set(Math.sin(a) * (R + 0.03), y, Math.cos(a) * (R + 0.03)); rw.rotation.y = a;
+    }
+    // escudo térmico na base e octaweb
+    const shield = rmesh(new THREE.CircleGeometry(0.64, S), shieldMat);
+    shield.rotation.x = Math.PI / 2; shield.position.y = 0.26;
+
+    // aletas de grade recolhidas (grade de verdade, com furos) e pernas de pouso dobradas
+    const gridTex = (() => {
+        const [c, g] = canvas2d(128, 128);
+        g.fillStyle = '#fff';
+        for (let i = 0; i <= 128; i += 14) { g.save(); g.translate(64, 64); g.rotate(Math.PI / 4); g.fillRect(i - 128, -128, 3, 256); g.fillRect(-128, i - 128, 256, 3); g.restore(); }
+        g.fillRect(0, 0, 128, 6); g.fillRect(0, 122, 128, 6); g.fillRect(0, 0, 6, 128); g.fillRect(122, 0, 6, 128);
+        const t = tex(c); return t;
+    })();
+    const finMat = paint({ color: 0x3b3d42, metalness: 0.85, roughness: 0.4, alphaMap: gridTex, alphaTest: 0.5, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2;
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.62), darkMat);
-        fin.position.set(Math.cos(a) * (R + 0.04), 8.05, Math.sin(a) * (R + 0.04));
-        fin.rotation.y = -a;
-        rocket.add(fin);
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.0, 0.34), darkMat);
+        const a = i * Math.PI / 2 + 0.3;
+        const fin = rmesh(new THREE.PlaneGeometry(0.62, 0.55), finMat);
+        fin.position.set(Math.sin(a) * (R + 0.07), 8.05, Math.cos(a) * (R + 0.07));
+        fin.rotation.y = a;
+        const act = rmesh(new RoundedBoxGeometry(0.24, 0.14, 0.12, 2, 0.03), darkMat);
+        act.position.set(Math.sin(a) * (R + 0.04), 7.72, Math.cos(a) * (R + 0.04)); act.rotation.y = a;
+        // perna: mais larga embaixo, com pé e dobradiça
         const b = a + Math.PI / 4;
-        leg.position.set(Math.cos(b) * (R + 0.06), 2.1, Math.sin(b) * (R + 0.06));
-        leg.rotation.y = -b;
-        rocket.add(leg);
+        const legGeo = new THREE.CylinderGeometry(0.1, 0.17, 3.0, 4, 1); legGeo.rotateY(Math.PI / 4); legGeo.scale(1.1, 1, 0.55);
+        const leg = rmesh(legGeo, legMat);
+        leg.position.set(Math.sin(b) * (R + 0.07), 2.1, Math.cos(b) * (R + 0.07)); leg.rotation.y = b;
+        const foot = rmesh(new RoundedBoxGeometry(0.32, 0.12, 0.16, 2, 0.03), new THREE.MeshStandardMaterial({ color: 0x8b8e94, metalness: 0.9, roughness: 0.35, clippingPlanes: [buildPlane] }));
+        foot.position.set(Math.sin(b) * (R + 0.1), 0.62, Math.cos(b) * (R + 0.1)); foot.rotation.y = b;
+        const hinge = rmesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 12), darkMat);
+        hinge.rotation.z = Math.PI / 2; hinge.position.set(Math.sin(b) * (R + 0.05), 3.6, Math.cos(b) * (R + 0.05)); hinge.rotation.y = b;
     }
 
-    // 7 bocais
+    // 9 motores: um central e oito em volta
     const bellPts = [];
-    for (let i = 0; i <= 10; i++) { const t = i / 10; bellPts.push(new THREE.Vector2(0.09 + 0.17 * Math.pow(t, 1.6), 0.25 - t * 0.62)); }
-    const bellGeo = new THREE.LatheGeometry(bellPts, 20);
-    const nozzles = [[0, 0]];
-    for (let i = 0; i < 6; i++) nozzles.push([Math.cos(i * Math.PI / 3) * 0.56, Math.sin(i * Math.PI / 3) * 0.56]);
-    for (const [x, z] of nozzles) { const n = new THREE.Mesh(bellGeo, nozzleMat); n.position.set(x, 0, z); rocket.add(n); }
+    for (let i = 0; i <= 14; i++) { const t = i / 14; bellPts.push(new THREE.Vector2(0.09 + 0.17 * Math.pow(t, 1.6), 0.25 - t * 0.62)); }
+    const bellGeo = new THREE.LatheGeometry(bellPts, lowEnd ? 20 : 32);
+    const nozzles = [[0, 0, 1]];
+    for (let i = 0; i < 8; i++) nozzles.push([Math.cos(i * Math.PI / 4) * 0.58, Math.sin(i * Math.PI / 4) * 0.58, 0.82]);
+    for (const [x, z, sc] of nozzles) { const n = rmesh(bellGeo, nozzleMat); n.position.set(x, 0.02, z); n.scale.setScalar(sc); }
 
     // planta holográfica: arestas das versões simples, ordenadas de baixo para cima
     const bpGeo = (() => {
@@ -568,10 +823,26 @@ export function initLaunch(canvas, { reduced, mobile }) {
         camera.fov = portrait ? 62 : 45;
         camera.updateProjectionMatrix();
         smokeU.uScale.value = H * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        fx?.setSize(W, H);
     }
+    let fx = null;
     new ResizeObserver(layout).observe(canvas);
     layout();
     renderer.compile(scene, camera);
+    // brilho real na chama, nos refletores e no sol (só desktop)
+    if (!lowEnd) makeBloom(renderer, scene, camera, { strength: 0.55, radius: 0.6, threshold: 1.2 })
+        .then(b => { if (gov.level < 1) { fx = b; layout(); } })
+        .catch(err => console.warn('[3D] foguete sem bloom:', err));
+    let shadowsOK = !lowEnd;
+    const gov = makeGovernor(level => {
+        if (level === 1) { fx = null; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); layout(); }
+        if (level === 2) {
+            shadowsOK = false; renderer.shadowMap.enabled = false; sun.castShadow = false;
+            scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+        }
+    });
+
+    if (location.search.includes('dbg3d')) window.__rk = { scene, sun, floodKey, hemi, renderer, THREE, hullMat, upperMat };
 
     /* =================== ESTADO PELO PROGRESSO =================== */
     let target = 0, prog = 0;
@@ -584,7 +855,9 @@ export function initLaunch(canvas, { reduced, mobile }) {
 
     function frame() {
         raf = requestAnimationFrame(frame);
-        const dt = Math.min(clock.getDelta(), 0.05);
+        const rawDt = clock.getDelta();
+        gov.tick(rawDt);
+        const dt = Math.min(rawDt, 0.05);
         t += dt;
         prog += (target - prog) * (reduced ? 1 : Math.min(1, dt * 5));
         const p = prog;
@@ -687,13 +960,18 @@ export function initLaunch(canvas, { reduced, mobile }) {
         fog.far = lerp(900, 30000, smooth(30, 300, y));
         fog.near = lerp(70, 20000, smooth(30, 300, y));
         // a luz do sol fica mais branca e mais alta lá em cima
-        sun.position.copy(sunDir).multiplyScalar(100).add(tmp).setY(tmp.y + lerp(16, 60, alt));
+        sun.position.copy(sunDir).multiplyScalar(100).add(tmp).setY(tmp.y + lerp(24, 60, alt));
         sun.target.position.copy(tmp);
         sun.color.setRGB(lerp(1, 1, alt), lerp(0.7, 0.96, alt), lerp(0.48, 0.9, alt));
-        sun.intensity = lerp(2.6, 3.4, alt);
-        hemi.intensity = lerp(0.75, 0.12, alt);
-        scene.environmentIntensity = lerp(0.35, 0.2, alt);
+        sun.intensity = lerp(2.8, 3.4, alt);
+        sun.castShadow = shadowsOK && y < 160;
+        hemi.intensity = lerp(0.55, 0.1, alt);
+        // reflexos: troca o mapa de ambiente para o "espaço" lá em cima (só duas vezes, não a cada quadro)
+        if (alt > 0.6 && envAlt < 0.5) buildEnv(1);
+        else if (alt < 0.3 && envAlt > 0.5) buildEnv(0);
+        scene.environmentIntensity = lerp(0.9, 0.55, alt);
         lamps.forEach(l => { l.visible = y < 400; });
+        floodKey.intensity = lowEnd || y > 400 ? 0 : 260 * (1 - smooth(0.66, 0.76, p) * 0.7);
         beamMat.uniforms.uA.value = 1 - smooth(0.6, 0.75, p);
 
         // ---- câmera
@@ -719,14 +997,14 @@ export function initLaunch(canvas, { reduced, mobile }) {
         state.alt = y * 0.075;
         state.vel = lt > 0 ? 28000 * Math.pow(lt, 1.7) + 160 * lt : 0;
 
-        renderer.render(scene, camera);
+        if (fx) fx.render(); else renderer.render(scene, camera);
     }
 
     function setActive(on) {
         if (on === active) return;
         active = on;
         cancelAnimationFrame(raf);
-        if (on && !document.hidden) { clock.getDelta(); raf = requestAnimationFrame(frame); }
+        if (on && !document.hidden) { clock.getDelta(); gov.reset(); raf = requestAnimationFrame(frame); }
     }
     document.addEventListener('visibilitychange', () => {
         cancelAnimationFrame(raf);

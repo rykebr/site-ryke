@@ -12,19 +12,14 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const root = document.documentElement;
 
-/* ---------- Tema ---------- */
-const themeBtn = $('#theme-toggle');
-themeBtn?.addEventListener('click', () => {
-    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem('ryke-theme', next); } catch (e) { /* modo privado */ }
-    $('meta[name="theme-color"]').setAttribute('content', next === 'dark' ? '#07070b' : '#f3f1ec');
-    window.dispatchEvent(new CustomEvent('ryke:theme', { detail: next }));
-});
-const currentTheme = () => root.getAttribute('data-theme') || 'dark';
+/* versão das cenas: muda a cada rodada para o navegador não usar código velho do cache */
+const V = '20261219';
+
+/* ---------- Tema: sempre escuro (o site é o espaço) ---------- */
+const currentTheme = () => 'dark';
 
 /* ---------- Espaço de fundo (estrelas, galáxias, foguete) em todas as seções ---------- */
-import('./cosmos.js?v=20261218')
+import(`./cosmos.js?v=${V}`)
     .then(m => m.initCosmos($('#cosmos'), { reduced, mobile: !finePointer }))
     .catch(err => console.warn('[cosmos]', err));
 
@@ -438,7 +433,7 @@ if (!hasWebGL()) {
     });
 
     mountWhenNear($('#hero-stage'), async () => {
-        const { initSolar } = await import('./sistema-solar.js');
+        const { initSolar } = await import(`./sistema-solar.js?v=${V}`);
         solar = await initSolar($('#hero-gl'), {
             ...opts,
             labels: $('#pl-labels'),
@@ -451,7 +446,7 @@ if (!hasWebGL()) {
     });
 
     mountWhenNear($('#snake-stage'), async () => {
-        const { initSnake } = await import('./snake3d.js');
+        const { initSnake } = await import(`./snake3d.js?v=${V}`);
         return initSnake($('#snake-gl'), { ...opts, onScore: n => { $('#snake-score').textContent = n; } });
     });
 
@@ -487,7 +482,7 @@ if (!hasWebGL()) {
             requestAnimationFrame(tick);
         };
         mountWhenNear(launch, async () => {
-            const { initLaunch } = await import('./foguete3d.js');
+            const { initLaunch } = await import(`./foguete3d.js?v=${V}`);
             rocket = initLaunch($('#launch-gl'), opts);
             rocket.setProgress(progress());
             return {
@@ -502,12 +497,12 @@ if (!hasWebGL()) {
 
     /* Astronauta na seção de contato */
     mountWhenNear($('#contact-space'), async () => {
-        const { initAstronaut } = await import('./astronauta3d.js');
+        const { initAstronaut } = await import(`./astronauta3d.js?v=${V}`);
         return initAstronaut($('#astro-gl'), { ...opts, stage: $('#contact-space') });
     });
 
     mountWhenNear($('.ai-stage'), async () => {
-        const { initNeural } = await import('./neural3d.js');
+        const { initNeural } = await import(`./neural3d.js?v=${V}`);
         return initNeural($('#ai-gl'), opts);
     });
 }

@@ -164,7 +164,8 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
     scene.add(sun);
     const sunTex = await texP('sol-1k');
     const sunMat = new THREE.ShaderMaterial({
-        uniforms: { map: { value: sunTex }, uTime: time },
+        // no desktop a imagem passa pelo tone mapping (ACES) do pós-processamento; no celular, não: ganhos diferentes dão o mesmo laranja
+        uniforms: { map: { value: sunTex }, uTime: time, uGain: { value: lowEnd ? 1.5 : 0.62 } },
         vertexShader: /* glsl */`
             varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying vec3 vP;
             void main(){
@@ -174,26 +175,26 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
                 gl_Position = projectionMatrix * mv;
             }`,
         fragmentShader: NOISE + /* glsl */`
-            uniform sampler2D map; uniform float uTime;
+            uniform sampler2D map; uniform float uTime; uniform float uGain;
             varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying vec3 vP;
             void main(){
                 float flow = fbm(vP * 2.2 + vec3(uTime * .02, -uTime * .015, uTime * .01));
-                vec2 uv = vUv + vec2(flow * .02, flow * .012);
+                vec2 uv = vUv + vec2(flow * .006, flow * .004);
                 vec3 tex = texture2D(map, uv).rgb;
                 float gran = snoise(vP * 38. + vec3(uTime * .25)) * .5 + .5;      // granulação fina
                 float cells = snoise(vP * 11. - vec3(uTime * .06)) * .5 + .5;      // supergranulação
                 float mu = clamp(dot(vN, vV), 0., 1.);
-                vec3 col = tex * (0.9 + gran * .35 + cells * .25);
+                vec3 col = mix(vec3(1., .62, .22), tex, .55) * (0.92 + gran * .2 + cells * .14);
                 // manchas solares
                 float sp = snoise(vP * 3.1 + vec3(7.3, 1.1, uTime * .004));
-                float spot = smoothstep(.58, .7, sp);
-                float pen = smoothstep(.5, .6, sp) - spot;
-                col *= 1. - spot * .85 - pen * .35;
+                float spot = smoothstep(.8, .86, sp);
+                float pen = smoothstep(.75, .8, sp) - spot;
+                col *= 1. - spot * .55 - pen * .2;
                 // fáculas claras perto da borda
-                col += vec3(1., .75, .4) * smoothstep(.55, .8, cells) * (1. - mu) * .35;
+                col += vec3(1., .75, .4) * smoothstep(.6, .85, cells) * (1. - mu) * .08;
                 // escurecimento de borda (limb darkening)
-                vec3 limb = mix(vec3(1.0, .38, .08), vec3(1.25, 1.08, .9), pow(mu, .55));
-                col *= limb * 1.45;
+                vec3 limb = mix(vec3(.95, .42, .12), vec3(1.2, 1.06, .9), pow(mu, .4));
+                col *= limb * uGain;
                 gl_FragColor = vec4(col, 1.);
             }`,
     });
@@ -204,17 +205,20 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
     const coronaMat = new THREE.ShaderMaterial({
         uniforms: { uTime: time },
         side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix * normal); vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+        vertexShader: `varying vec3 vP; varying vec3 vV; varying vec3 vC; void main(){ vP = normalize(position); vec4 mv = modelViewMatrix * vec4(position,1.); vV = mv.xyz; vC = (modelViewMatrix * vec4(0.,0.,0.,1.)).xyz; gl_Position = projectionMatrix * mv; }`,
         fragmentShader: NOISE + /* glsl */`
-            uniform float uTime; varying vec3 vN; varying vec3 vP;
+            uniform float uTime; varying vec3 vP; varying vec3 vV; varying vec3 vC;
             void main(){
-                float i = pow(clamp(.92 - dot(vN, vec3(0., 0., 1.)), 0., 1.), 3.2);
-                float n = fbm(vP * 4. + vec3(uTime * .05));
-                i *= .75 + n * .6;
-                gl_FragColor = vec4(vec3(1., .55, .18) * i * .9, i * .7);
+                // distância (em raios do Sol) entre o centro e a linha de visão deste pixel
+                float d = length(cross(vC, normalize(vV))) / ${SUN_R.toFixed(2)};
+                float a = atan(vP.y, vP.x);
+                float streamers = fbm(vec3(cos(a) * 1.6, sin(a) * 1.6, uTime * .03) + vP * 1.5) * .5 + .5;
+                float i = exp(-(d - 1.) * 9.) * .55 + exp(-(d - 1.) * 3.2) * .16 * (.5 + streamers);
+                i *= smoothstep(1.75, 1.35, d) * step(.995, d);
+                gl_FragColor = vec4(vec3(1., .58, .22) * i, i);
             }`,
     });
-    sun.add(new THREE.Mesh(new THREE.SphereGeometry(SUN_R * 1.28, 64, 48), coronaMat));
+    sun.add(new THREE.Mesh(new THREE.SphereGeometry(SUN_R * 1.75, 64, 48), coronaMat));
 
     // Raios e halo (billboard)
     const raysMat = new THREE.ShaderMaterial({
@@ -244,19 +248,21 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
     const promMat = new THREE.ShaderMaterial({
         uniforms: { uTime: time },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-        vertexShader: `varying vec2 vUv; varying float vSeed; attribute float aSeed; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+        vertexShader: `varying vec2 vUv; varying vec3 vV; varying vec3 vC; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.); vV = mv.xyz; vC = (modelViewMatrix * vec4(0.,0.,0.,1.)).xyz; gl_Position = projectionMatrix * mv; }`,
         fragmentShader: NOISE + /* glsl */`
-            uniform float uTime; varying vec2 vUv;
+            uniform float uTime; varying vec2 vUv; varying vec3 vV; varying vec3 vC;
             void main(){
+                float dd = length(cross(vC, normalize(vV))) / ${SUN_R.toFixed(2)};
+                if (dd < 1.0) discard;
                 float flow = snoise(vec3(vUv.x * 14. - uTime * 1.2, vUv.y * 3., uTime * .3)) * .5 + .5;
                 float ends = smoothstep(0., .12, vUv.x) * smoothstep(1., .88, vUv.x);
                 float edge = 1. - abs(vUv.y - .5) * 2.;
-                float v = flow * ends * pow(edge, .6);
+                float v = flow * ends * pow(edge, .6) * smoothstep(1., 1.05, dd);
                 gl_FragColor = vec4(vec3(1., .35, .08) * v * 2.2, v * .75);
             }`,
     });
     const proms = [];
-    const promCount = lowEnd ? 4 : 8;
+    const promCount = 0;   // arcos de plasma pareciam riscos/espinhos de longe: removidos
     for (let i = 0; i < promCount; i++) {
         const dir = new THREE.Vector3().randomDirection();
         const side = new THREE.Vector3().randomDirection().cross(dir).normalize();
@@ -439,7 +445,7 @@ export async function initSolar(canvas, { projects, onFocus, onReady, reduced, m
             ]);
             composer = new EffectComposer(renderer);
             composer.addPass(new RenderPass(scene, camera));
-            bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.4, 0.93);
+            bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.4, 1.6);
             composer.addPass(bloom);
             composer.addPass(new OutputPass());
         } catch (err) {

@@ -679,7 +679,11 @@ html:not(.js) .cosmos { background:
 :root:not([data-theme="light"]) .svc:hover { background: color-mix(in srgb, var(--bg-3) 90%, transparent); }
 :root:not([data-theme="light"]) .contact-form { background: color-mix(in srgb, var(--bg-2) 78%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 :root:not([data-theme="light"]) .launch { background: transparent; }
-:root:not([data-theme="light"]) .launch canvas { -webkit-mask-image: linear-gradient(transparent, #000 90px, #000 calc(100% - 60px), transparent); mask-image: linear-gradient(transparent, #000 90px, #000 calc(100% - 60px), transparent); }
+/* emendas do lançamento: degradês presos ao início e ao fim da seção (rolam junto, não ficam na tela) */
+html.js:not(.no-webgl) .launch { position: relative; }
+html.js:not(.no-webgl) .launch::before, html.js:not(.no-webgl) .launch::after { content: ""; position: absolute; left: 0; right: 0; height: 110px; z-index: 3; pointer-events: none; }
+html.js:not(.no-webgl) .launch::before { top: 0; background: linear-gradient(#030308, rgba(3, 3, 8, 0)); }
+html.js:not(.no-webgl) .launch::after { bottom: 0; background: linear-gradient(rgba(3, 3, 8, 0), #030308); }
 html.js:not(.no-webgl):not([data-theme="light"]) .contact-space { background: transparent; }
 html.js:not([data-theme="light"]) .contact-space canvas { -webkit-mask-image: linear-gradient(transparent, #000 120px); mask-image: linear-gradient(transparent, #000 120px); }
 
